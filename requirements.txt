@@ -1,0 +1,23 @@
+
+# Sistema de Alerta Temprana de Fuga de Clientes
+# Dependencias del proyecto
+
+
+# Procesamiento y manipulación de datos
+polars>=1.0.0
+pyarrow>=14.0.0
+numpy>=1.26.0
+
+# Limpieza y Procesamiento de Lenguaje Natural (NLP)
+py3langid>=0.4.0
+
+# Modelado y Machine Learning
+xgboost>=2.0.0
+scikit-learn>=1.4.0
+
+# Visualización y análisis exploratorio
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# Utilidades
+tqdm>=4.66.0
