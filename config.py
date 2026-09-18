@@ -9,7 +9,7 @@ RAW_DIR = Path("data")
 
 # Carpeta donde se guardan los archivos ya filtrados, en formato parquet
 PROCESSED_DIR = RAW_DIR / "processed"
-PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+PROCESSED_DIR.mkdir(parents     =True, exist_ok=True)
 
 # Archivos originales de Yelp, tal como vienen del dataset
 BUSINESS_PATH = RAW_DIR / "yelp_academic_dataset_business.json"
