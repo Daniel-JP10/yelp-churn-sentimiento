@@ -5,6 +5,17 @@ data/
 venv/
 env/
 .venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Documentos de Microsoft Word y archivos temporales de Office
+*.docx
+*.doc
+*.docm
+*.dotx
+~$*.doc*
+~$*
 
 # Cache y bytecode de Python
 __pycache__/
@@ -29,3 +40,7 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+# Documentación interna / recursos personales
+docs_recursos/
+referencias.md
