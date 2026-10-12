@@ -40,64 +40,84 @@ Se utiliza el **Yelp Open Dataset**, un dataset público con información de neg
 
 | Elemento | Detalle |
 |---|---|
-| Ciudad núcleo | Filadelfia, la de mayor volumen de negocios y reseñas del dataset |
-| Ciudad de prueba externa | En definición entre Tampa y Nashville |
-| Propósito de la segunda ciudad | Evaluar generalización a un mercado distinto |
-| Etiqueta de churn | Sin actividad durante la ventana de predicción, tras historial regular en la ventana de observación |
+| Ciudad núcleo | Philadelphia (PA), entrenamiento y validación interna |
+| Ciudad de prueba externa | Tampa (FL), evaluación de generalización geográfica |
+| Propósito de la segunda ciudad | Evaluar transferibilidad a un mercado independiente |
+| Etiqueta de churn | Sin reseñas en la ventana de predicción (12 meses), tras actividad regular en observación |
 
 <details>
 <summary><strong>Ver definición completa de la etiqueta de churn</strong></summary>
 
-Un usuario se etiqueta como en fuga si, tras una ventana de observación con actividad regular, no vuelve a generar reseñas durante una ventana de predicción posterior. Esta separación temporal estricta evita fuga de información del futuro hacia el modelo.
+Un usuario se etiqueta como en fuga (`fuga = 1`) si, tras una ventana de observación de 12 meses con actividad regular ($\ge 3$ reseñas en $\ge 2$ meses distintos), no vuelve a generar reseñas durante una ventana de predicción posterior de 12 meses. Esta separación temporal estricta alrededor de la fecha de corte ($T_{corte} = \text{2019-01-01}$) evita la fuga de información (*data leakage*) hacia el modelo.
 
 </details>
 
 ---
 
-##  Metodología
+## 🔬 Metodología
 
-1.  **Preprocesamiento** — Muestreo estadístico y limpieza del volumen de datos con Python y Polars.
-2.  **NLP y sentimiento** — Cálculo de un score de sentimiento por reseña.
-3.  **Feature engineering** — Métricas por usuario, incluyendo velocidad de caída en estrellas y frecuencia de comentarios.
-4.  **Modelado** — XGBoost en su variante de regresión cuantílica, con rango de confianza sobre el riesgo en vez de una etiqueta binaria.
-5.  **Evaluación** — Matrices de confusión, curvas ROC, precisión y recall sobre Filadelfia.
-6.  **Generalización** — Validación adicional sobre la ciudad de prueba externa.
-7.  **Despliegue** — Aplicación web con inferencia en vivo.
+1. **Preprocesamiento y limpieza** — Filtrado en cascada sobre los 8,82 GB de JSON de Yelp mediante lectura perezosa (*lazy*) y *streaming* con Polars, normalización y sincronización de integridad referencial.
+2. **NLP y sentimiento** — Puntuación de sentimiento a nivel de reseña combinando un modelo léxico ligero (VADER) y un Transformer profundo multilingüe (BERT).
+3. **Ingeniería de características** — Generación de 42 variables predictoras libres de *data leakage* (actividad RFM, caídas y deltas en estrellas, pendientes de sentimiento, divergencia texto vs calificación e historial previo).
+4. **Modelado** — XGBoost con formulación cuantílica para categorizar el riesgo de deserción en rangos de confianza y niveles de alerta (bajo, medio, crítico).
+5. **Evaluación y ablación** — Comparación sistemática entre modelos (*Solo Actividad* vs *Actividad + VADER* vs *Actividad + BERT*) mediante ROC-AUC, PR-AUC y Brier Score.
+6. **Generalización** — Validación externa sobre Tampa sin usuarios solapados.
+7. **Despliegue** — Aplicación web interactiva para inferencia en tiempo real.
 
 ---
 
-##  Arquitectura del proyecto
+## 📂 Arquitectura del proyecto
 
-<details>
-<summary><strong>Ver estructura de carpetas</strong></summary>
+<details open>
+<summary><strong>Estructura del repositorio</strong></summary>
 
-├── data/
-│ ├── raw/ # Datos originales del Yelp Open Dataset
-│ └── processed/ # Datos muestreados y limpios
-├── notebooks/ # Exploración y prototipado
-├── src/
-│ ├── preprocessing/ # Carga y limpieza con Polars
-│ ├── nlp/ # Cálculo de scores de sentimiento
-│ ├── features/ # Ingeniería de características por usuario
-│ ├── models/ # Entrenamiento y serialización de XGBoost
-│ └── evaluation/ # Métricas y validación de generalización
-├── app/
-│ ├── backend/ # API de inferencia
-│ └── frontend/ # Interfaz web
-├── docs/ # Documentación y propuesta del proyecto
-├── requirements.txt
+```text
+├── data/                   # Almacenamiento local de datos (ignorado en git)
+│   ├── *.json              # Archivos originales de Yelp (business, review, user)
+│   └── processed/          # Datos procesados en formato Parquet
+│       ├── *.parquet       # Extracciones iniciales filtradas por ciudad
+│       ├── limpio/         # Negocios, reseñas y usuarios limpios y sincronizados
+│       ├── sentimiento/    # Reseñas con scoring de sentimiento (VADER y BERT)
+│       └── modelo/         # Datasets finales de entrenamiento/prueba y metadatos
+├── limpieza/               # Filtrado, limpieza y sincronización de integridad
+│   ├── config_limpieza.py
+│   ├── limpiar_negocios.py
+│   ├── limpiar_resenas.py
+│   ├── limpiar_usuarios.py
+│   ├── sincronizar_integridad.py
+│   └── ejecutar_limpieza.py
+├── sentimiento/            # Scoring de sentimiento NLP (VADER y BERT)
+│   ├── config_sentimiento.py
+│   ├── puntaje_vader.py
+│   ├── puntaje_bert.py
+│   └── calcular_sentimiento.py
+├── modelo/                 # Etiquetado, ingeniería de características y preparación
+│   ├── __init__.py
+│   ├── config_modelo.py
+│   ├── etiquetar.py
+│   ├── caracteristicas.py
+│   ├── generar_dataset.py
+│   ├── test_etiquetar.py
+│   └── test_caracteristicas.py
+├── config.py               # Configuración base global
+├── filter_business.py      # Filtrado inicial de negocios
+├── filter_reviews.py       # Filtrado inicial de reseñas
+├── filter_users.py         # Filtrado inicial de usuarios
+├── run_pipeline.py         # Orquestador del pipeline inicial
+├── requirements.txt        # Dependencias del proyecto
 └── README.md
+```
 
 </details>
 
 ---
 
-##  Stack tecnológico
+## 🛠️ Stack tecnológico
 
 | Capa | Tecnología |
 |---|---|
-| Procesamiento de datos | Python, Polars |
-| Análisis de sentimiento | Por definir |
+| Procesamiento de datos | Python 3.11+, Polars |
+| Análisis de sentimiento | VADER (`vaderSentiment`), BERT Multilingüe (`transformers`, `torch`) |
 | Modelado | XGBoost |
 | Evaluación | Scikit-learn |
 | Aplicación web | Por definir |
@@ -105,28 +125,28 @@ Un usuario se etiqueta como en fuga si, tras una ventana de observación con act
 
 ---
 
-##  Instalación y ejecución local
+## 🚀 Instalación y ejecución local
 
 ```bash
 git clone <url-del-repo>
 cd <nombre-del-repo>
-python -m venv venv
-source venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate  # En Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
 ---
 
-##  Roadmap
+## 🗺️ Roadmap
 
 - [x] Definición operativa de churn y ventanas temporales
-- [x] Selección de ciudad núcleo y ciudad de prueba
-- [x] Selección del modelo
-- [ ] Preprocesamiento y muestreo del dataset
-- [ ] Cálculo de scores de sentimiento
-- [ ] Ingeniería de características
-- [ ] Entrenamiento y evaluación del modelo
-- [ ] Evaluación de generalización
+- [x] Selección de ciudad núcleo (Philadelphia) y de prueba externa (Tampa)
+- [x] Selección de algoritmo de modelado (XGBoost cuantílico)
+- [x] Preprocesamiento, limpieza y sincronización de integridad referencial
+- [x] Cálculo completo de scores de sentimiento (VADER y BERT)
+- [x] Ingeniería de características sin data leakage (42 variables predictoras)
+- [ ] Entrenamiento y evaluación del modelo (Estudio de ablación: Base, VADER, BERT)
+- [ ] Evaluación de generalización geográfica sobre Tampa
 - [ ] Desarrollo y despliegue de la aplicación web
 
 ---
