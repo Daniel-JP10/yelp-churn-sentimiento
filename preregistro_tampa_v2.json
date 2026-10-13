@@ -1,0 +1,261 @@
+{
+  "version": "v2",
+  "fecha_creacion": "2026-10-12T21:46:37.252026-05:00",
+  "reemplazo_v1": {
+    "ruta_v1": "preregistro_tampa.json",
+    "sha256_v1": "d747c251321f9e3b06f913b4ca46e6a3efcd38f958379c81779640b7b6548141",
+    "declaracion": "v2 sustituye a v1; Tampa no fue accedido entre v1 y v2"
+  },
+  "changelog": {
+    "E2": "Eliminacion de la calibracion isotonica del pipeline de produccion y de Tampa. Razones registradas: (i) la regla v1 se evaluo sobre las mismas predicciones OOF con las que se ajusto el calibrador, sobreestimando la mejora; la evaluacion anidada pliegue a pliegue muestra que la isotonica empeora el Brier OOF en -0.00057 (IC [-0.00074, -0.00039]); (ii) la isotonica genera 1,100 empates en validacion y reduce los valores unicos de 23,259 a 360 en train, pudiendo colapsar a ancho cero las bandas; (iii) solo existia calibrador para M1. El pipeline usa la probabilidad CRUDA de MODELO-100 para M1, M2 y M3. El calibrador isotonico queda rotulado como suplementario no usado.",
+    "E3": "Aclaracion formal de escala y procedencia de umbrales. Los umbrales tau_bajo=0.296023 y tau_alto=0.519761 se aplican a la probabilidad CRUDA de MODELO-100 M1 (recalculados y confirmados a 6 decimales). Para M2 y M3 los niveles de riesgo no se calculan. Declaracion textual incorporada: Los percentiles 30 y 70 se eligieron despues de observar la particion en deciles de la validacion de Filadelfia (D1-D3, D4-D7, D8-D10). Los valores numericos de los umbrales se calcularon exclusivamente con entrenamiento OOF. La validacion de Filadelfia, por lo tanto, no es independiente de la eleccion de los porcentajes; Tampa si lo es.",
+    "E4": "Correccion de la tabla de fiabilidad de Venn-Abers (MODELO-80). Se establecio la regla de desempate determinista y estable (orden por probabilidad continua de MODELO-80 y luego por user_id), verificando suma de n=1,170 y suma de fugas=477. El ECE de Venn-Abers se recalculo como el promedio no ponderado de errores absolutos sobre los 10 deciles de igual tamaño, resultando en 2.46 pp (frente a 3.27 pp reportado previamente debido a asignacion no empatada). Se audito la suma de n=1,170 y fugas=477 en todas las tablas.",
+    "E5": "Incorporacion de errores de calibracion con signo (prediccion - tasa real, pp) y error relativo con signo (%) para MODELO-100 crudo y Venn-Abers, con convencion explicita (+ sobreestimado, - subestimado). En MODELO-100 crudo, la suma algebraica de errores con signo es de +1.13 pp (media +0.11 pp).",
+    "E6": "Correccion del recuento de celdas de la tabla 10 deciles x 4 tramos de actividad: exactamente 21 celdas tienen n < 30 y 19 celdas tienen n >= 30 (corrigiendo la cifra previa de 31 de 40). Listado exhaustivo de ambas categorias registrado.",
+    "E7": "Reinterpretacion del ancho de las bandas frente a la actividad. Se documento que el cambio de signo de la correlacion (marginal r=-0.2044 a parcial r=+0.1886 controlando por p(1-p)) se debe a la composicion del riesgo: el 80.53% de los usuarios con >10 reseñas pertenece al tercil de bajo riesgo (p(1-p) pequeño). Dentro de los terciles medio y alto, la correlacion ancho vs log(n_resenas) es positiva (+0.3534 y +0.3772). Se confirmo la hipotesis de densidad local: correlacion parcial de Spearman entre log(densidad local de train) y std_boot es rho=-0.3882 (IC [-0.4345, -0.3370]). Para Venn-Abers se declara formalmente 'evidencia mixta'.",
+    "E8": "Reescritura de la seccion de anomalias del reporte incorporando el error de conteo de celdas (21 vs 31), la discrepancia previa de fugas (475 vs 477) y ECE (3.27 vs 2.46 pp) en Venn-Abers, y la procedencia de los percentiles 30/70.",
+    "E9": "Empaquetamiento y congelacion reproducible de las 200 replicas bootstrap de MODELO-100 M1 en bootstrap_200_modelos_m1.zip y de la matriz de inferencia en validacion en predicciones_bootstrap_validacion_200.parquet con sus hashes SHA-256. Registro de hashes de todos los scripts ejecutados.",
+    "E10": "Pre-especificacion exhaustiva de la evaluacion en Tampa: ROC-AUC de MODELO-100 M1 como metrica primaria; contrastes primarios Delta ROC-AUC (M2-M1) y (M3-M1) con correccion de Holm e IC 95% bootstrap pareado por usuario; expectativas pre-declaradas y prohibiciones estrictas en Fase B."
+  },
+  "meta": {
+    "entorno": {
+      "python": "3.12.4",
+      "xgboost": "3.4.1",
+      "scikit_learn": "1.9.1",
+      "numpy": "2.5.4",
+      "pandas": "3.0.6",
+      "polars": "2.0.0",
+      "scipy": "1.18.1",
+      "statsmodels": "0.15.0"
+    },
+    "semillas": {
+      "semilla_global": 42,
+      "bootstrap_modelos": "replica b usa 42 + b (para b en 0..199)",
+      "pliegues_oof": "StratifiedGroupKFold con random_state=42 y shuffle=True",
+      "bootstrap_metricas": "B=2000 replicas con semilla base 42"
+    },
+    "regla_desempate": "Ordenacion ascendente estable por (prediccion, user_id) para todo corte por percentil o decil",
+    "horizonte_fuga": "12 meses de inactividad"
+  },
+  "decision_calibracion_produccion": {
+    "modelo_produccion": "MODELO-100",
+    "escala_probabilidad": "CRUDA (sin transformacion isotonica)",
+    "justificacion": "Isotonica anidada empeora Brier OOF (-0.00057), colapsa valores unicos (empates masivos) y genera riesgo de bandas con ancho cero"
+  },
+  "umbrales_riesgo_congelados": {
+    "tau_bajo": 0.296023,
+    "tau_alto": 0.519761,
+    "escala": "Probabilidad CRUDA de MODELO-100 (M1)",
+    "aplica_a": "Exclusivamente M1 (para M2 y M3 no se calculan niveles de riesgo)",
+    "declaracion_procedencia": "Los percentiles 30 y 70 se eligieron despues de observar la particion en deciles de la validacion de Filadelfia (D1-D3, D4-D7, D8-D10). Los valores numericos de los umbrales se calcularon exclusivamente con entrenamiento OOF. La validacion de Filadelfia, por lo tanto, no es independiente de la eleccion de los porcentajes; Tampa si lo es."
+  },
+  "listas_variables": {
+    "M1": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total"
+    ],
+    "M2": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total",
+      "vader_delta_obs",
+      "vader_max_obs",
+      "vader_media_obs",
+      "vader_min_obs",
+      "vader_pendiente_obs",
+      "vader_primera_obs",
+      "vader_residuo_abs_medio_obs",
+      "vader_residuo_medio_obs",
+      "vader_residuo_pendiente_obs",
+      "vader_residuo_ultimo_obs",
+      "vader_std_obs",
+      "vader_ultima_obs"
+    ],
+    "M3": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total",
+      "bert_delta_obs",
+      "bert_max_obs",
+      "bert_media_obs",
+      "bert_min_obs",
+      "bert_pendiente_obs",
+      "bert_primera_obs",
+      "bert_residuo_abs_medio_obs",
+      "bert_residuo_medio_obs",
+      "bert_residuo_pendiente_obs",
+      "bert_residuo_ultimo_obs",
+      "bert_std_obs",
+      "bert_ultima_obs"
+    ]
+  },
+  "hiperparametros": {
+    "M1": {
+      "learning_rate": 0.03,
+      "max_depth": 4,
+      "n_estimators": 200,
+      "min_child_weight": 3,
+      "gamma": 0.2,
+      "reg_alpha": 0.01,
+      "reg_lambda": 1.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    },
+    "M2": {
+      "learning_rate": 0.03,
+      "max_depth": 4,
+      "n_estimators": 200,
+      "min_child_weight": 3,
+      "gamma": 0.2,
+      "reg_alpha": 0.01,
+      "reg_lambda": 1.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    },
+    "M3": {
+      "learning_rate": 0.03,
+      "max_depth": 3,
+      "n_estimators": 200,
+      "min_child_weight": 10,
+      "gamma": 2.0,
+      "reg_alpha": 0.5,
+      "reg_lambda": 2.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    }
+  },
+  "artefactos_modelos": {
+    "modelo_100_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m1.json",
+      "sha256": "fc469da63be6032ad4652183a4d6b116c001826b4f847c9065d003fbf33d6d4a",
+      "rol": "Modelo primario desplegado"
+    },
+    "modelo_100_m2": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m2.json",
+      "sha256": "85f5a48f0f2bc453edbbdac0aba4940546de524197b211dd9e76bba4268b8283",
+      "rol": "Modelo sentimiento VADER"
+    },
+    "modelo_100_m3": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m3.json",
+      "sha256": "59149161cc3d4f6d9ed825e4ffdd310a2b1dfb88e541e28923685b34e2c8ca15",
+      "rol": "Modelo sentimiento BERT"
+    },
+    "modelo_80_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_80_m1.json",
+      "sha256": "094fcc7f8ae6dc2d8f69d658340eeb0bc6d77ccde12f0ce1edfb37eee35011ad",
+      "rol": "Diagnostico Venn-Abers"
+    },
+    "venn_abers_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/venn_abers_m1.joblib",
+      "sha256": "accfb39a3438fee418c7a9d54975f6f7d52653a3b49ffeabd176da7e2661c911",
+      "rol": "Diagnostico Venn-Abers"
+    },
+    "calibrador_isotonico_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/calibrador_isotonico_m1.joblib",
+      "sha256": "e9e96455c327fb762b4b1dbccacb58343ec078d7a8d94695789de990d137b880",
+      "rol": "Suplementario, no usado en el pipeline"
+    },
+    "bootstrap_200_modelos_zip": {
+      "ruta": "data/processed/modelo/modelos_entrenados/bootstrap_200_modelos_m1.zip",
+      "sha256": "f4192ba4c9c159175677e917482c65d511bb36875bbc68bc64fbca2bf6975fc1",
+      "rol": "200 replicas bootstrap congeladas"
+    },
+    "predicciones_bootstrap_val_parquet": {
+      "ruta": "data/processed/modelo/predicciones_bootstrap_validacion_200.parquet",
+      "sha256": "8987b68d4537646cf998e1b8f4307cdb714195fc8785773e7dc984751dcc7515",
+      "rol": "Matriz 1170x200 de validacion"
+    }
+  },
+  "scripts_reproducibilidad": {
+    "scripts/01_fase_a_ejecucion_base.py": "25f41418dbde7a749ce1ffbbbe40a6d3675c34d8d85f251326b15c35034db7f5",
+    "scripts/02_fase_a2_diagnostico_e4.py": "51de6fbae58e5ec0e2c56c4513269a3dd651e80aa55335b02a3e9dfc5408045b",
+    "scripts/03_fase_a2_evaluacion_e2_isotonica.py": "0a4c7368df3c9b81e79eeb216b022af93da084459ee8f1421bd993a36cf6a284",
+    "scripts/04_fase_a2_analisis_e3_e5_e6.py": "2c2a093cde7b4f59a10e2630bedb7c6b07bd9c1a255a44146a92c4379cb36581",
+    "scripts/05_fase_a2_analisis_e7_ancho_actividad.py": "3680dc93355658eebd0a27d1cb3dd047e4c9ec5b40bf1e52761d7630c7039ccf",
+    "scripts/06_fase_a2_exportar_artefactos_e9_preregistro_v2.py": "28e428e0f8922729f54385fdddeaf9c0ba32ac6f5972984d1b559aae2ba87fd2"
+  },
+  "pre_especificacion_tampa": {
+    "metrica_primaria": "ROC-AUC de MODELO-100 M1 en Tampa con IC 95% bootstrap por usuario (B=2000)",
+    "contrastes_primarios_sentimiento": {
+      "contrastes": [
+        "M2 - M1 (VADER vs Comunes)",
+        "M3 - M1 (BERT vs Comunes)"
+      ],
+      "metodo": "IC 95% por bootstrap pareado por usuario (B=2000) con correccion de multiplicidad de Holm (2 contrastes)",
+      "regla_interpretacion_escrita": "Se afirma que el sentimiento aporta solo si el limite inferior del IC del contraste (ajustado por Holm) es mayor que 0; se afirma que perjudica solo si el limite superior es menor que 0; en otro caso se reporta formalmente 'sin diferencia detectable'."
+    },
+    "metricas_descriptivas_exploratorias": [
+      "PR-AUC con IC 95% bootstrap (B=2000)",
+      "Brier Score con IC 95% bootstrap (B=2000) y descomposicion Murphy",
+      "ECE (10 deciles con pesos iguales)",
+      "Regresion logistica de calibracion (alpha, beta, calibration-in-the-large)",
+      "Tabla de fiabilidad por deciles con error con signo y Wilson 95%",
+      "Distribucion por niveles de riesgo congelados (tau_bajo, tau_alto): n, %, fugas, tasa real, Wilson 95%, Lift vs tasa base con IC 95% bootstrap (solo para M1)",
+      "Bandas de incertidumbre del modelo por variacion de la muestra de entrenamiento (bootstrap 200 replicas crudo)",
+      "Comparacion descriptiva M3 vs M2",
+      "Comparacion descriptiva M1 frente a M1 previo (baseline etapa 1)"
+    ],
+    "expectativas_pre_declaradas": {
+      "roc_auc_m1_tampa": "Entre 0.70 y 0.76",
+      "sesgo_probabilidad_media": "La probabilidad media predicha excedera a la tasa observada en torno a +2 pp",
+      "diferencias_sentimiento": "Los IC de las diferencias Delta ROC-AUC incluiran 0",
+      "nota": "Estas expectativas no son criterios de aceptacion ni se usaran para ajustar nada. Si los resultados caen fuera, se reportan tal cual."
+    },
+    "prohibiciones_fase_b": [
+      "PROHIBIDO recalibrar modelos",
+      "PROHIBIDO modificar o desplazar tau_bajo o tau_alto",
+      "PROHIBIDO reentrenar modelos o alterar hiperparametros",
+      "PROHIBIDO repetir o filtrar evaluaciones tras observar resultados",
+      "Cualquier fallo tecnico imprevisto debe reportarse textualmente y consultar antes de reintentar"
+    ]
+  }
+}

@@ -2,7 +2,8 @@
 Pipeline para generar los conjuntos de datos definitivos de modelado:
 1. Filadelfia (entrenamiento y validacion): data/processed/modelo/dataset_entrenamiento_philadelphia.parquet
 2. Tampa (prueba externa de generalizacion): data/processed/modelo/dataset_prueba_tampa.parquet
-3. Metadatos de caracteristicas: data/processed/modelo/metadata_features.json
+3. Promedios esperados de sentimiento: data/processed/modelo/promedios_esperados_sentimiento.json
+4. Metadatos de caracteristicas: data/processed/modelo/metadata_features.json
 """
 
 import json
@@ -12,7 +13,6 @@ import polars as pl
 
 from modelo.config_modelo import (
     DIR_RESENAS,
-    DIR_USUARIOS,
     DIR_SALIDA,
     CIUDAD_ENTRENAMIENTO,
     CIUDAD_PRUEBA,
@@ -22,251 +22,71 @@ from modelo.config_modelo import (
     MESES_PREDICCION,
 )
 from modelo.etiquetar import obtener_limites_temporales, identificar_usuarios_elegibles
-from modelo.caracteristicas import construir_tabla_modelo
+from modelo.caracteristicas import (
+    calcular_promedios_esperados,
+    guardar_promedios_esperados_json,
+    construir_tabla_modelo,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("generar_dataset")
 
 
 DICCIONARIO_METADATOS = {
-    # Identificadores y objetivos
-    "user_id": {
-        "rol": "identificador",
-        "tipo": "String",
-        "descripcion": "Identificador unico de usuario en Yelp.",
-    },
-    "fuga": {
-        "rol": "objetivo",
-        "tipo": "Int8",
-        "descripcion": "Etiqueta binaria de abandono: 1 si el usuario no escribio ninguna resena en la ventana de prediccion, 0 si escribio al menos una.",
-    },
-    "split": {
-        "rol": "particion",
-        "tipo": "String",
-        "descripcion": "Segmento al que pertenece el registro: 'train' (80% Filadelfia), 'val' (20% Filadelfia), o 'test' (100% Tampa).",
-    },
-    "n_resenas_obs": {
-        "rol": "caracteristica",
-        "tipo": "UInt32",
-        "descripcion": "Cantidad total de resenas generadas por el usuario durante la ventana de observacion.",
-    },
-    "n_meses_obs": {
-        "rol": "caracteristica",
-        "tipo": "UInt32",
-        "descripcion": "Numero de meses calendario distintos en los que el usuario estuvo activo durante la observacion.",
-    },
-    "n_resenas_pred": {
-        "rol": "auditoria",
-        "tipo": "UInt32",
-        "descripcion": "Cantidad de resenas en la ventana de prediccion (utilizada exclusivamente para definir la etiqueta, no como feature).",
-    },
-    # Actividad y frecuencia
-    "n_negocios_obs": {
-        "rol": "caracteristica",
-        "tipo": "UInt32",
-        "descripcion": "Cantidad de negocios unicos evaluados por el usuario durante la ventana de observacion.",
-    },
-    "ratio_negocios_unicos_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Proporcion de negocios unicos respecto al total de resenas en observacion (n_negocios_obs / n_resenas_obs).",
-    },
-    "dias_activo_obs": {
-        "rol": "caracteristica",
-        "tipo": "Int64",
-        "descripcion": "Dias transcurridos entre la primera y la ultima resena del usuario dentro de la ventana de observacion.",
-    },
-    "recencia_dias_obs": {
-        "rol": "caracteristica",
-        "tipo": "Int64",
-        "descripcion": "Dias transcurridos entre la ultima resena en observacion y la fecha de corte.",
-    },
-    "intervalo_medio_resenas_dias_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Tiempo promedio en dias entre resenas sucesivas dentro de la ventana de observacion.",
-    },
-    "cadencia_mensual_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Promedio de resenas por mes activo (n_resenas_obs / n_meses_obs).",
-    },
-    # Feedback de la comunidad
-    "useful_total_obs": {
-        "rol": "caracteristica",
-        "tipo": "Int64",
-        "descripcion": "Total de votos 'util' (useful) recibidos en las resenas de la ventana de observacion.",
-    },
-    "useful_promedio_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Promedio de votos utiles por resena en la ventana de observacion.",
-    },
-    # Calificaciones numericas (estrellas)
-    "stars_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Promedio de estrellas otorgadas en la ventana de observacion.",
-    },
-    "stars_std_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Desviacion estandar de estrellas otorgadas en la ventana de observacion.",
-    },
-    "stars_min_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Calificacion minima otorgada en observacion.",
-    },
-    "stars_max_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Calificacion maxima otorgada en observacion.",
-    },
-    "stars_primera_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Estrellas otorgadas en la primera resena cronologica de la ventana de observacion.",
-    },
-    "stars_ultima_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Estrellas otorgadas en la ultima resena cronologica de la ventana de observacion.",
-    },
-    "stars_delta_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Variacion de estrellas entre la ultima y la primera resena en observacion (stars_ultima - stars_primera).",
-    },
-    "pendiente_stars_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Pendiente de regresion lineal de estrellas en el tiempo durante observacion (mide evolucion de la satisfaccion).",
-    },
-    # Sentimiento BERT
-    "bert_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Promedio de estrellas estimadas por BERT (1 a 5) en observacion.",
-    },
-    "bert_std_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Desviacion estandar del sentimiento estimado por BERT en observacion.",
-    },
-    "bert_min_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Puntaje minimo de BERT en observacion.",
-    },
-    "bert_max_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Puntaje maximo de BERT en observacion.",
-    },
-    "bert_primera_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Puntaje de BERT de la primera resena cronologica en observacion.",
-    },
-    "bert_ultima_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Puntaje de BERT de la ultima resena cronologica en observacion.",
-    },
-    "bert_delta_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Variacion del sentimiento BERT entre la ultima y la primera resena en observacion.",
-    },
-    "pendiente_bert_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Pendiente de regresion lineal del sentimiento BERT en el tiempo durante observacion.",
-    },
-    "confianza_bert_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Confianza promedio del modelo BERT en sus predicciones textuales.",
-    },
-    # Sentimiento VADER
-    "vader_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Promedio del score compuesto de VADER (-1 a +1) en observacion.",
-    },
-    "vader_std_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Desviacion estandar del score de VADER en observacion.",
-    },
-    "vader_primera_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Score de VADER de la primera resena en observacion.",
-    },
-    "vader_ultima_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Score de VADER de la ultima resena en observacion.",
-    },
-    "vader_delta_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float32",
-        "descripcion": "Variacion del puntaje VADER entre la ultima y la primera resena en observacion.",
-    },
-    "pendiente_vader_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Pendiente de regresion lineal del puntaje VADER en el tiempo durante observacion.",
-    },
-    # Calibracion y discrepancia (estrellas vs texto)
-    "pct_resenas_negativas_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Proporcion de resenas con sentimiento BERT fuertemente negativo (<= 2 estrellas).",
-    },
-    "pct_resenas_positivas_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Proporcion de resenas con sentimiento BERT fuertemente positivo (>= 4 estrellas).",
-    },
-    "brecha_sentimiento_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Promedio de la discrepancia directa (stars - estrellas_bert).",
-    },
-    "brecha_sentimiento_abs_media_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Promedio de la discrepancia absoluta |stars - estrellas_bert|.",
-    },
-    "pct_inconsistencia_obs": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Proporcion de resenas donde la calificacion discrepa severamente del texto (|stars - bert| >= 2).",
-    },
-    # Historial pre-observacion (sin data leakage)
-    "antiguedad_cuenta_dias": {
-        "rol": "caracteristica",
-        "tipo": "Int64",
-        "descripcion": "Dias de antiguedad de la cuenta en Yelp al momento del corte, basado en fecha_registro inmutable.",
-    },
-    "n_resenas_previas": {
-        "rol": "caracteristica",
-        "tipo": "UInt32",
-        "descripcion": "Numero de resenas escritas por el usuario antes del inicio de la ventana de observacion.",
-    },
-    "antiguedad_primera_resena_dias": {
-        "rol": "caracteristica",
-        "tipo": "Int64",
-        "descripcion": "Dias transcurridos desde la primera resena historica de toda la vida del usuario hasta el corte.",
-    },
-    "ratio_obs_vs_total": {
-        "rol": "caracteristica",
-        "tipo": "Float64",
-        "descripcion": "Proporcion de la vida de actividad del usuario concentrada en la ventana de observacion.",
-    },
+    # Metadatos y objetivo
+    "user_id": {"rol": "identificador", "tipo": "String", "descripcion": "Identificador unico de usuario en Yelp."},
+    "fuga": {"rol": "objetivo", "tipo": "Int8", "descripcion": "Etiqueta binaria de abandono: 1 si no escribio resenas en prediccion, 0 si escribio al menos una."},
+    "split": {"rol": "particion", "tipo": "String", "descripcion": "Particion del dato: train (80% Filadelfia), val (20% Filadelfia), o test (Tampa)."},
+    "n_resenas_pred": {"rol": "auditoria", "tipo": "UInt32", "descripcion": "Cantidad de resenas en la ventana de prediccion."},
+
+    # 19 Características comunes (M1, M2, M3)
+    "n_resenas_obs": {"rol": "comun", "tipo": "UInt32", "descripcion": "Total de resenas en observacion."},
+    "n_meses_obs": {"rol": "comun", "tipo": "UInt32", "descripcion": "Meses calendario distintos con actividad en observacion."},
+    "dias_activo_obs": {"rol": "comun", "tipo": "Int64", "descripcion": "Dias entre la primera y ultima resena en observacion."},
+    "recencia_dias_obs": {"rol": "comun", "tipo": "Int64", "descripcion": "Dias desde la ultima resena en observacion hasta el corte."},
+    "intervalo_medio_resenas_dias_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Dias promedio entre resenas sucesivas en observacion."},
+    "cadencia_mensual_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Resenas por mes activo en observacion."},
+    "n_negocios_obs": {"rol": "comun", "tipo": "UInt32", "descripcion": "Cantidad de negocios unicos evaluados en observacion."},
+    "ratio_negocios_unicos_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Proporcion de negocios unicos sobre resenas en observacion."},
+    "n_resenas_previas": {"rol": "comun", "tipo": "UInt32", "descripcion": "Resenas escritas antes del inicio de observacion."},
+    "antiguedad_primera_resena_dias": {"rol": "comun", "tipo": "Int64", "descripcion": "Dias desde la primera resena historica hasta el corte."},
+    "ratio_obs_vs_total": {"rol": "comun", "tipo": "Float64", "descripcion": "Proporcion de resenas en observacion respecto al total historico."},
+    "stars_media_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Promedio de estrellas en observacion."},
+    "stars_std_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Desviacion estandar de estrellas en observacion."},
+    "stars_min_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Minimo de estrellas en observacion."},
+    "stars_max_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Maximo de estrellas en observacion."},
+    "stars_primera_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Estrellas en la primera resena de observacion."},
+    "stars_ultima_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Estrellas en la ultima resena de observacion."},
+    "stars_delta_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Diferencia de estrellas: ultima - primera en observacion."},
+    "pendiente_stars_obs": {"rol": "comun", "tipo": "Float64", "descripcion": "Pendiente lineal de estrellas vs tiempo en observacion."},
+
+    # 12 Características simétricas VADER
+    "vader_media_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Promedio de score VADER en observacion."},
+    "vader_std_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Desviacion estandar de score VADER en observacion."},
+    "vader_min_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Minimo de score VADER en observacion."},
+    "vader_max_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Maximo de score VADER en observacion."},
+    "vader_primera_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Score VADER en la primera resena de observacion."},
+    "vader_ultima_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Score VADER en la ultima resena de observacion."},
+    "vader_delta_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Diferencia VADER: ultimo - primero en observacion."},
+    "vader_pendiente_obs": {"rol": "vader", "tipo": "Float64", "descripcion": "Pendiente lineal de VADER vs tiempo en observacion."},
+    "vader_residuo_medio_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Promedio de residuo VADER respecto al esperado por estrellas."},
+    "vader_residuo_pendiente_obs": {"rol": "vader", "tipo": "Float64", "descripcion": "Pendiente lineal del residuo VADER vs tiempo en observacion."},
+    "vader_residuo_ultimo_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Residuo VADER de la ultima resena de observacion."},
+    "vader_residuo_abs_medio_obs": {"rol": "vader", "tipo": "Float32", "descripcion": "Promedio del residuo absoluto de VADER en observacion."},
+
+    # 12 Características simétricas BERT
+    "bert_media_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Promedio de estrellas BERT en observacion."},
+    "bert_std_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Desviacion estandar de estrellas BERT en observacion."},
+    "bert_min_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Minimo de estrellas BERT en observacion."},
+    "bert_max_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Maximo de estrellas BERT en observacion."},
+    "bert_primera_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Estrellas BERT en la primera resena de observacion."},
+    "bert_ultima_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Estrellas BERT en la ultima resena de observacion."},
+    "bert_delta_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Diferencia BERT: ultimo - primero en observacion."},
+    "bert_pendiente_obs": {"rol": "bert", "tipo": "Float64", "descripcion": "Pendiente lineal de BERT vs tiempo en observacion."},
+    "bert_residuo_medio_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Promedio de residuo BERT respecto al esperado por estrellas."},
+    "bert_residuo_pendiente_obs": {"rol": "bert", "tipo": "Float64", "descripcion": "Pendiente lineal del residuo BERT vs tiempo en observacion."},
+    "bert_residuo_ultimo_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Residuo BERT de la ultima resena de observacion."},
+    "bert_residuo_abs_medio_obs": {"rol": "bert", "tipo": "Float32", "descripcion": "Promedio del residuo absoluto de BERT en observacion."},
 }
 
 
@@ -288,21 +108,24 @@ def main():
     limites = obtener_limites_temporales(corte=CORTE, meses_obs=MESES_OBSERVACION, meses_pred=MESES_PREDICCION)
     logger.info("Limites temporales: %s", limites)
 
-    # 1. Cargar archivos de entrada
+    # 1. Cargar archivos de entrada de resenas (sin leer user_limpio)
     path_philly_rev = DIR_RESENAS / f"review_{CIUDAD_ENTRENAMIENTO}_sentimiento.parquet"
-    path_philly_usr = DIR_USUARIOS / f"user_{CIUDAD_ENTRENAMIENTO}_limpio.parquet"
     path_tampa_rev = DIR_RESENAS / f"review_{CIUDAD_PRUEBA}_sentimiento.parquet"
-    path_tampa_usr = DIR_USUARIOS / f"user_{CIUDAD_PRUEBA}_limpio.parquet"
 
-    logger.info("Cargando Filadelfia...")
+    logger.info("Cargando resenas de Filadelfia...")
     df_philly_rev = pl.read_parquet(path_philly_rev)
-    df_philly_usr = pl.read_parquet(path_philly_usr)
 
-    logger.info("Cargando Tampa...")
+    logger.info("Cargando resenas de Tampa...")
     df_tampa_rev = pl.read_parquet(path_tampa_rev)
-    df_tampa_usr = pl.read_parquet(path_tampa_usr)
 
-    # 2. Identificar solapamiento entre ciudades para exclusion en test
+    # 2. Calcular y guardar promedios esperados de sentimiento (solo Filadelfia pre-corte)
+    logger.info("Calculando promedios esperados de sentimiento en Filadelfia antes del corte...")
+    df_esperados = calcular_promedios_esperados(df_philly_rev, limites["fin_obs"])
+    ruta_esperados = DIR_SALIDA / "promedios_esperados_sentimiento.json"
+    guardar_promedios_esperados_json(df_esperados, ruta_esperados)
+    logger.info("Promedios esperados guardados en %s", ruta_esperados)
+
+    # 3. Identificar solapamiento entre ciudades para exclusion en test
     usuarios_excluidos = set()
     if EXCLUIR_SOLAPADOS_TEST:
         eleg_philly = identificar_usuarios_elegibles(df_philly_rev, limites)
@@ -315,28 +138,28 @@ def main():
             len(usuarios_excluidos),
         )
 
-    # 3. Generar conjunto de datos de Filadelfia (Train / Val)
-    logger.info("Generando dataset de modelado para Filadelfia...")
+    # 4. Generar conjunto de datos de Filadelfia (Train / Val)
+    logger.info("Generando dataset de modelado para Filadelfia (43 caracteristicas predictoras)...")
     df_modelo_philly = construir_tabla_modelo(
         df_philly_rev,
-        df_philly_usr,
         limites,
+        df_esperados,
         es_entrenamiento=True,
     )
     validar_integridad_dataset(df_modelo_philly, "Filadelfia")
 
-    # 4. Generar conjunto de datos de Tampa (Test externo)
-    logger.info("Generando dataset de modelado para Tampa...")
+    # 5. Generar conjunto de datos de Tampa (Test externo)
+    logger.info("Generando dataset de modelado para Tampa (43 caracteristicas predictoras)...")
     df_modelo_tampa = construir_tabla_modelo(
         df_tampa_rev,
-        df_tampa_usr,
         limites,
+        df_esperados,
         es_entrenamiento=False,
         usuarios_excluidos=usuarios_excluidos,
     )
     validar_integridad_dataset(df_modelo_tampa, "Tampa")
 
-    # 5. Guardar archivos parquet
+    # 6. Guardar archivos parquet
     out_philly = DIR_SALIDA / f"dataset_entrenamiento_{CIUDAD_ENTRENAMIENTO}.parquet"
     out_tampa = DIR_SALIDA / f"dataset_prueba_{CIUDAD_PRUEBA}.parquet"
     out_metadata = DIR_SALIDA / "metadata_features.json"
@@ -347,7 +170,7 @@ def main():
     logger.info("Guardando %s...", out_tampa)
     df_modelo_tampa.write_parquet(out_tampa)
 
-    # 6. Guardar metadatos JSON
+    # 7. Guardar metadatos JSON
     logger.info("Guardando metadatos en %s...", out_metadata)
     with open(out_metadata, "w", encoding="utf-8") as f:
         json.dump(
@@ -355,6 +178,10 @@ def main():
                 "corte": str(CORTE),
                 "meses_observacion": MESES_OBSERVACION,
                 "meses_prediccion": MESES_PREDICCION,
+                "total_columnas": len(DICCIONARIO_METADATOS),
+                "caracteristicas_comunes": [k for k, v in DICCIONARIO_METADATOS.items() if v["rol"] == "comun"],
+                "caracteristicas_vader": [k for k, v in DICCIONARIO_METADATOS.items() if v["rol"] == "vader"],
+                "caracteristicas_bert": [k for k, v in DICCIONARIO_METADATOS.items() if v["rol"] == "bert"],
                 "columnas": DICCIONARIO_METADATOS,
             },
             f,
@@ -362,13 +189,14 @@ def main():
             ensure_ascii=False,
         )
 
-    # 7. Resumen estadistico
+    # 8. Resumen estadistico
     logger.info("=== RESUMEN FINAL ===")
     logger.info(
-        "Filadelfia: %d usuarios | Fuga: %d (%.2f%%)",
+        "Filadelfia: %d usuarios | Fuga: %d (%.2f%%) | Columnas: %d",
         len(df_modelo_philly),
         df_modelo_philly["fuga"].sum(),
         df_modelo_philly["fuga"].sum() / len(df_modelo_philly) * 100,
+        len(df_modelo_philly.columns),
     )
     for row in (
         df_modelo_philly.group_by("split")
@@ -383,10 +211,11 @@ def main():
         )
 
     logger.info(
-        "Tampa: %d usuarios | Fuga: %d (%.2f%%)",
+        "Tampa: %d usuarios | Fuga: %d (%.2f%%) | Columnas: %d",
         len(df_modelo_tampa),
         df_modelo_tampa["fuga"].sum(),
         df_modelo_tampa["fuga"].sum() / len(df_modelo_tampa) * 100,
+        len(df_modelo_tampa.columns),
     )
     logger.info("Generacion completada con exito.")
 

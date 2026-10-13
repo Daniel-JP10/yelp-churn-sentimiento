@@ -1,0 +1,184 @@
+{
+  "meta": {
+    "descripcion": "Pre-registro inmutable y congelado para evaluación final en Tampa (Fase B)",
+    "semilla_global": 42,
+    "n_bootstrap": 2000,
+    "n_bootstrap_modelos": 200,
+    "horizonte_fuga": "12 meses de inactividad"
+  },
+  "umbrales_riesgo_congelados": {
+    "tau_bajo": 0.296023,
+    "tau_alto": 0.519761,
+    "definicion": "Percentiles 30 y 70 de predicciones fuera de muestra (OOF) de MODELO-100 M1 en train Filadelfia (23,306 filas)"
+  },
+  "decision_calibracion": {
+    "metodo_elegido": "Isotónica",
+    "criterio_preregistrado": "Reduccion de Brier OOF >= 0.0005 con IC pareado 95% bootstrap por usuario que excluye 0",
+    "delta_brier_oof": 0.0006,
+    "ci_delta_brier_oof": [
+      0.00045,
+      0.00075
+    ],
+    "cumple_criterio": true
+  },
+  "listas_variables": {
+    "M1": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total"
+    ],
+    "M2": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total",
+      "vader_delta_obs",
+      "vader_max_obs",
+      "vader_media_obs",
+      "vader_min_obs",
+      "vader_pendiente_obs",
+      "vader_primera_obs",
+      "vader_residuo_abs_medio_obs",
+      "vader_residuo_medio_obs",
+      "vader_residuo_pendiente_obs",
+      "vader_residuo_ultimo_obs",
+      "vader_std_obs",
+      "vader_ultima_obs"
+    ],
+    "M3": [
+      "n_resenas_obs",
+      "n_meses_obs",
+      "n_negocios_obs",
+      "stars_media_obs",
+      "stars_std_obs",
+      "stars_min_obs",
+      "stars_max_obs",
+      "stars_primera_obs",
+      "stars_ultima_obs",
+      "pendiente_stars_obs",
+      "stars_delta_obs",
+      "dias_activo_obs",
+      "recencia_dias_obs",
+      "n_resenas_previas",
+      "antiguedad_primera_resena_dias",
+      "intervalo_medio_resenas_dias_obs",
+      "cadencia_mensual_obs",
+      "ratio_negocios_unicos_obs",
+      "ratio_obs_vs_total",
+      "bert_delta_obs",
+      "bert_max_obs",
+      "bert_media_obs",
+      "bert_min_obs",
+      "bert_pendiente_obs",
+      "bert_primera_obs",
+      "bert_residuo_abs_medio_obs",
+      "bert_residuo_medio_obs",
+      "bert_residuo_pendiente_obs",
+      "bert_residuo_ultimo_obs",
+      "bert_std_obs",
+      "bert_ultima_obs"
+    ]
+  },
+  "hiperparametros": {
+    "M1": {
+      "learning_rate": 0.03,
+      "max_depth": 4,
+      "n_estimators": 200,
+      "min_child_weight": 3,
+      "gamma": 0.2,
+      "reg_alpha": 0.01,
+      "reg_lambda": 1.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    },
+    "M2": {
+      "learning_rate": 0.03,
+      "max_depth": 4,
+      "n_estimators": 200,
+      "min_child_weight": 3,
+      "gamma": 0.2,
+      "reg_alpha": 0.01,
+      "reg_lambda": 1.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    },
+    "M3": {
+      "learning_rate": 0.03,
+      "max_depth": 3,
+      "n_estimators": 200,
+      "min_child_weight": 10,
+      "gamma": 2.0,
+      "reg_alpha": 0.5,
+      "reg_lambda": 2.0,
+      "subsample": 0.7,
+      "colsample_bytree": 1.0
+    }
+  },
+  "modelos_guardados": {
+    "modelo_100_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m1.json",
+      "sha256": "fc469da63be6032ad4652183a4d6b116c001826b4f847c9065d003fbf33d6d4a"
+    },
+    "modelo_100_m2": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m2.json",
+      "sha256": "85f5a48f0f2bc453edbbdac0aba4940546de524197b211dd9e76bba4268b8283"
+    },
+    "modelo_100_m3": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_100_m3.json",
+      "sha256": "59149161cc3d4f6d9ed825e4ffdd310a2b1dfb88e541e28923685b34e2c8ca15"
+    },
+    "modelo_80_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/modelo_80_m1.json",
+      "sha256": "094fcc7f8ae6dc2d8f69d658340eeb0bc6d77ccde12f0ce1edfb37eee35011ad"
+    },
+    "venn_abers_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/venn_abers_m1.joblib",
+      "sha256": "accfb39a3438fee418c7a9d54975f6f7d52653a3b49ffeabd176da7e2661c911"
+    },
+    "calibrador_isotonico_m1": {
+      "ruta": "data/processed/modelo/modelos_entrenados/calibrador_isotonico_m1.joblib",
+      "sha256": "e9e96455c327fb762b4b1dbccacb58343ec078d7a8d94695789de990d137b880"
+    }
+  },
+  "metricas_fase_b_tampa": [
+    "ROC-AUC con IC 95% bootstrap (B=2000)",
+    "PR-AUC con IC 95% bootstrap (B=2000)",
+    "Brier Score con IC 95% bootstrap (B=2000) y descomposicion Murphy",
+    "ECE (10 deciles)",
+    "Regresion logistica de calibracion (alpha, beta, calibration-in-the-large)",
+    "Tabla de fiabilidad por deciles (tasa real, Wilson 95%, pred, error abs pp, error rel %)",
+    "Distribucion por niveles de riesgo congelados (tau_bajo, tau_alto): n, %, fugas, tasa real, Wilson 95%, Lift vs tasa base con IC 95% bootstrap",
+    "Bandas de incertidumbre del modelo por variacion de la muestra de entrenamiento (bootstrap 200 replicas)"
+  ]
+}
