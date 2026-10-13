@@ -1,29 +1,33 @@
-# Sistema de Alerta Temprana de Fuga de Clientes
-# Dependencias del proyecto
+# Sistema de Alerta Temprana de Fuga de Clientes (Yelp Open Dataset)
+# Dependencias principales del proyecto
 
-# Procesamiento y manipulación de datos (Big Data & Streaming)
+# Manipulacion de datos, algebra lineal y almacenamiento columnar
 polars>=1.0.0
 pyarrow>=14.0.0
+pandas>=2.1.0
 numpy>=1.26.0
 scipy>=1.12.0
 
-# Limpieza, Filtrado e Idioma
-py3langid>=0.4.0
-
-# Procesamiento de Lenguaje Natural (NLP) y Análisis de Sentimiento
-vaderSentiment>=3.3.2
-nltk>=3.8.1
-
-# Modelado y Machine Learning
+# Modelado supervisado, optimizacion y calibracion probabilistica
 xgboost>=2.0.0
 scikit-learn>=1.4.0
+lightgbm>=4.0.0
+statsmodels>=0.14.0
+venn-abers>=1.4.0
+joblib>=1.3.0
 
-# Visualización y análisis exploratorio (EDA)
+# Procesamiento de lenguaje natural (NLP) y Deep Learning
+torch>=2.0.0
+transformers>=4.35.0
+vaderSentiment>=3.3.2
+nltk>=3.8.1
+py3langid>=0.4.0
+
+# Visualizacion y analisis estadistico
 matplotlib>=3.8.0
 seaborn>=0.13.0
 
-# Documentación y generación de reportes
+# Utilidades temporales, procesamiento y reportes
+python-dateutil>=2.8.2
 python-docx>=1.1.0
-
-# Utilidades y monitoreo de progreso
 tqdm>=4.66.0
