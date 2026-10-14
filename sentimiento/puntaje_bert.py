@@ -1,8 +1,6 @@
 """
-Estrellas predichas por BERT a partir del texto de cada resena.
-
-Guarda archivos parciales, asi si el proceso se corta se retoma
-desde el ultimo parcial y no desde cero.
+Inferencia de estrellas y confianza con BERT (nlptown/bert-base-multilingual-uncased-sentiment).
+Soporta procesamiento por lotes, optimizacion por longitud y persistencia de checkpoints intermedios.
 """
 
 import re
@@ -23,6 +21,7 @@ from config_sentimiento import (
 
 
 def cargar_modelo():
+    """Carga el tokenizador y el modelo BERT, aplicando cuantizacion dinamica en CPU si corresponde."""
     dispositivo = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizador = AutoTokenizer.from_pretrained(MODELO_BERT)
     modelo = AutoModelForSequenceClassification.from_pretrained(MODELO_BERT)
@@ -40,7 +39,7 @@ def cargar_modelo():
 
 
 def valores_estrellas(modelo) -> torch.Tensor:
-    # lee el numero de estrellas desde las etiquetas, ej "3 stars"
+    """Extrae el valor numerico de estrellas de las etiquetas del clasificador."""
     valores = []
     for indice, etiqueta in modelo.config.id2label.items():
         digito = re.match(r"\s*(\d)", str(etiqueta))
@@ -50,7 +49,8 @@ def valores_estrellas(modelo) -> torch.Tensor:
 
 @torch.no_grad()
 def puntuar_textos(textos, tokenizador, modelo, dispositivo, valores):
-    # ordena por largo para que cada lote lleve textos parecidos
+    """Calcula la esperanza matematica de estrellas y la probabilidad maxima para una lista de textos."""
+    # Agrupacion por longitud para minimizar padding dentro de cada lote
     orden = sorted(range(len(textos)), key=lambda i: len(textos[i]))
     estrellas = [0.0] * len(textos)
     confianza = [0.0] * len(textos)
@@ -67,7 +67,7 @@ def puntuar_textos(textos, tokenizador, modelo, dispositivo, valores):
         ).to(dispositivo)
 
         probs = torch.softmax(modelo(**entrada).logits, dim=-1).cpu()
-        # estrellas esperadas: promedio de 1 a 5 ponderado por probabilidad
+        # Valor esperado de la calificacion: combinacion lineal ponderada por probabilidad
         esperadas = (probs * valores).sum(dim=1)
         maximas = probs.max(dim=1).values
 
@@ -79,6 +79,7 @@ def puntuar_textos(textos, tokenizador, modelo, dispositivo, valores):
 
 
 def agregar_bert(datos: pl.DataFrame, ciudad: str, usar_parciales: bool = True):
+    """Ejecuta la inferencia de BERT por bloques, integrando las columnas resultantes al DataFrame."""
     tokenizador, modelo, dispositivo = cargar_modelo()
     valores = valores_estrellas(modelo)
 
@@ -97,7 +98,7 @@ def agregar_bert(datos: pl.DataFrame, ciudad: str, usar_parciales: bool = True):
         fin = min(inicio + TAM_PARCIAL, total)
         ruta = DIR_PARCIALES / f"bert_{ciudad}_{numero:04d}.parquet"
 
-        # reutiliza el parcial solo si corresponde a las mismas resenas
+        # Reutilizacion de checkpoint parcial si los identificadores coinciden exactamente
         if usar_parciales and ruta.exists():
             parcial = pl.read_parquet(ruta)
             if parcial["review_id"].to_list() == ids[inicio:fin]:

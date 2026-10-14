@@ -135,8 +135,7 @@ def asignar_particion(
     Asigna de forma determinista la particion 'train' o 'val' segun un hash de user_id.
     Garantiza que un usuario pertenece a una sola particion y que el split es reproducible.
     """
-    # Usar hash nativo de Polars
-    # pl.col("user_id").hash(seed=semilla) genera UInt64, % 100 da valor en [0, 99]
+    # Particion determinista por hash modular del identificador
     return df.with_columns(
         (pl.col("user_id").hash(seed=semilla) % 100).alias("_hash_split")
     ).with_columns(

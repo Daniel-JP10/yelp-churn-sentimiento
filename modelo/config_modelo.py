@@ -1,37 +1,37 @@
 """
-Parametros de la tabla del modelo: ventanas temporales, elegibilidad, particion y rutas.
+Configuracion de parametros del dataset de modelado:
+ventanas temporales de observacion y prediccion, umbrales de elegibilidad y prevencion de fuga de informacion (data leakage).
 """
 
 from datetime import date
 from pathlib import Path
 
-# Rutas de entrada y salida
+# Directorios de datos procesados y salida del modelo
 DIR_RESENAS = Path("data/processed/sentimiento")
 DIR_USUARIOS = Path("data/processed/limpio")
 DIR_SALIDA = Path("data/processed/modelo")
 
-# Definicion de ciudades
+# Delimitacion geografica
 CIUDAD_ENTRENAMIENTO = "philadelphia"
 CIUDAD_PRUEBA = "tampa"
 
-# Ventanas temporales (el corte debe ser el dia 1 de un mes)
+# Definicion de ventanas temporales (corte al primer dia del mes)
 CORTE = date(2019, 1, 1)
-MESES_OBSERVACION = 12  # 2018-01-01 a 2018-12-31
-MESES_PREDICCION = 12   # 2019-01-01 a 2019-12-31
+MESES_OBSERVACION = 12
+MESES_PREDICCION = 12
 
-# Criterio de elegibilidad (evaluado exclusivamente en la ventana de observacion)
+# Criterios de elegibilidad evaluados exclusivamente dentro de la ventana de observacion
 MIN_RESENAS = 3
 MIN_MESES = 2
 
-# Limite temporal del dataset de Yelp
+# Limite temporal superior del dataset fuente
 FIN_DATOS = date(2022, 1, 19)
 
-# Particion de Filadelfia (train / val)
+# Particion determinista para Filadelfia (entrenamiento / validacion interna)
 PCT_ENTRENAMIENTO = 80
 SEMILLA_PARTICION = 7
 
-# Control estricto de Data Leakage:
-# Campos agregados de user_limpio calculados al final del dataset (2022) que no deben usarse
+# Control de Data Leakage: atributos acumulativos a nivel usuario calculados con horizonte posterior al corte
 COLUMNAS_PROHIBIDAS_USER = [
     "review_count",
     "useful",
@@ -42,5 +42,5 @@ COLUMNAS_PROHIBIDAS_USER = [
     "anios_elite",
 ]
 
-# Excluir usuarios presentes en ambas ciudades para garantizar independencia geografica en test
+# Garantizar independencia geografica entre entrenamiento y conjunto de prueba
 EXCLUIR_SOLAPADOS_TEST = True

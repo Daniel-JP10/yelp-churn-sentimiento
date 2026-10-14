@@ -1,9 +1,8 @@
 """
-Pipeline para generar los conjuntos de datos definitivos de modelado:
-1. Filadelfia (entrenamiento y validacion): data/processed/modelo/dataset_entrenamiento_philadelphia.parquet
-2. Tampa (prueba externa de generalizacion): data/processed/modelo/dataset_prueba_tampa.parquet
-3. Promedios esperados de sentimiento: data/processed/modelo/promedios_esperados_sentimiento.json
-4. Metadatos de caracteristicas: data/processed/modelo/metadata_features.json
+Pipeline de construccion de conjuntos de datos finales para modelado y evaluacion:
+- Filadelfia: conjuntos de entrenamiento y validacion interna.
+- Tampa: conjunto de prueba externa para analisis de generalizacion.
+- Parametros esperados de sentimiento y diccionario de metadatos de caracteristicas.
 """
 
 import json

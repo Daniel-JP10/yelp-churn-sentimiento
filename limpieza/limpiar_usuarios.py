@@ -1,7 +1,6 @@
 """
-Limpieza del archivo de usuarios.
-Convierte fechas, calcula anios como elite y descarta usuarios
-con muy pocas resenas historicas.
+Limpieza y preparacion de perfiles de usuario:
+conversion de fecha de registro, calculo de historial de estatus elite y filtrado por actividad minima.
 """
 
 import polars as pl
@@ -15,6 +14,7 @@ from config_limpieza import (
 
 
 def limpiar_usuarios(ciudad: str) -> pl.DataFrame:
+    """Procesa perfiles de usuario y filtra cuentas con actividad menor al umbral minimo."""
     ruta_entrada = DIR_ENTRADA / f"user_{ciudad}.parquet"
     datos = pl.read_parquet(ruta_entrada)
 

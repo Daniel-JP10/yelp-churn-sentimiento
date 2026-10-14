@@ -1,7 +1,6 @@
 """
-Limpieza del archivo de resenas.
-Convierte fechas, limpia texto, quita duplicados, filtra resenas
-muy cortas y conserva solo el idioma esperado.
+Limpieza y normalizacion de resenas:
+conversion temporal, sanitizacion textual, deduplicacion y filtrado linguistico.
 """
 
 import polars as pl
@@ -17,6 +16,7 @@ from config_limpieza import (
 
 
 def detectar_idioma(texto: str) -> str:
+    """Clasifica el idioma predominante de un texto; retorna 'desconocido' si esta vacio."""
     if texto is None or texto.strip() == "":
         return "desconocido"
     idioma, _ = langid.classify(texto)
@@ -24,6 +24,7 @@ def detectar_idioma(texto: str) -> str:
 
 
 def limpiar_resenas(ciudad: str) -> pl.DataFrame:
+    """Aplica filtros de calidad, longitud y lenguaje a las resenas de la ciudad."""
     ruta_entrada = DIR_ENTRADA / f"review_{ciudad}.parquet"
     datos = pl.read_parquet(ruta_entrada)
 
@@ -36,7 +37,7 @@ def limpiar_resenas(ciudad: str) -> pl.DataFrame:
 
     datos = datos.filter(pl.col("texto").str.len_chars() >= MIN_CARACTERES_RESENA)
 
-    # deteccion de idioma fila por fila, no es una operacion vectorizada
+    # Inferencia de idioma por registro para asegurar consistencia linguisticamente
     datos = datos.with_columns(
         pl.col("texto").map_elements(detectar_idioma, return_dtype=pl.String).alias("idioma")
     )

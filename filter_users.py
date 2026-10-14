@@ -1,9 +1,6 @@
 """
-Paso 3 del pipeline: filtrar user.json usando los user_id
-que quedaron en las reviews ya filtradas del paso anterior.
-
-Este archivo aporta datos que no se pueden calcular solo con las
-reviews, como la fecha de creacion de la cuenta o el estatus elite.
+Filtrado del dataset de usuarios (user.json) a partir de los usuarios activos en las resenas filtradas.
+Tercer paso del pipeline en cascada.
 """
 
 import polars as pl
@@ -24,9 +21,9 @@ COLUMNS = [
 
 
 def filter_users(review_parquet: str, output_name: str) -> pl.DataFrame:
-    """Filtra los usuarios que aparecen en las reseñas de una ciudad especifica."""
+    """Filtra perfiles de usuario vinculados a las resenas de la ciudad especificada."""
 
-    # unique() evita duplicar el join si un usuario dejo varias reseñas
+    # Identificadores unicos de usuarios activos
     user_ids = (
         pl.read_parquet(PROCESSED_DIR / review_parquet)
         .select("user_id")

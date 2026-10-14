@@ -1,10 +1,6 @@
 """
-Paso 1 del pipeline: filtrar business.json por ciudad.
-
-Este es el punto de partida porque el archivo de negocios es el unico
-que tiene el campo 'city'. De aqui sale la lista de business_id que
-despues se usa para filtrar reviews, y de reviews sale la lista de
-user_id que se usa para filtrar users. Es un filtro en cascada.
+Filtrado del dataset de negocios (business.json) por ciudad y estado.
+Primer paso del pipeline en cascada para delimitar el alcance geografico del estudio.
 """
 
 import polars as pl
@@ -18,8 +14,7 @@ from config import (
     STATE_TEST,
 )
 
-# Columnas que realmente vamos a necesitar mas adelante.
-# No trae todo el json completo, solo lo util para el proyecto.
+# Atributos requeridos para analisis y trazabilidad del negocio
 COLUMNS = [
     "business_id",
     "name",
@@ -33,9 +28,9 @@ COLUMNS = [
 
 
 def filter_business(city: str, state: str, output_name: str) -> pl.DataFrame:
-    """Filtra el business.json original por ciudad y estado, y lo guarda en parquet."""
+    """Filtra los registros de negocios por ciudad y estado, exportando a formato Parquet."""
 
-    # scan_ndjson no carga el archivo en memoria, arma un plan de lectura perezoso
+    # Lectura perezosa (lazy evaluation) para optimizar memoria
     lf = pl.scan_ndjson(BUSINESS_PATH)
 
     filtered = (
@@ -43,8 +38,7 @@ def filter_business(city: str, state: str, output_name: str) -> pl.DataFrame:
         .select(COLUMNS)
     )
 
-    # collect ejecuta el plan. streaming=True permite procesar el archivo
-    # por partes, sin necesitar toda la memoria RAM de una sola vez
+    # Procesamiento por streaming para reducir consumo de RAM
     df = filtered.collect(streaming=True)
 
     output_path = PROCESSED_DIR / output_name

@@ -1,6 +1,6 @@
 """
-Limpieza del archivo de negocios.
-Separa la columna de categorias en lista y elimina duplicados.
+Limpieza y transformacion de registros de negocios:
+eliminacion de duplicados por identificador unico y estructuracion de categorias.
 """
 
 import polars as pl
@@ -9,6 +9,7 @@ from config_limpieza import DIR_ENTRADA, DIR_SALIDA, CIUDADES
 
 
 def limpiar_negocios(ciudad: str) -> pl.DataFrame:
+    """Elimina duplicados y parsea categorias de negocios para la ciudad indicada."""
     ruta_entrada = DIR_ENTRADA / f"business_{ciudad}.parquet"
     datos = pl.read_parquet(ruta_entrada)
 

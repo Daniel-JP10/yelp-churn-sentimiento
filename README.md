@@ -2,8 +2,7 @@
 
 **Evidencia empírica sobre modelado multicorte, neutralidad del sentimiento textual y transferencia geográfica de calibración en el Yelp Open Dataset.**
 
-*Autores: Daniel Andrés Jiménez Povea (`dpovea@utb.edu.co`) y Josué Morelo Castro (`Jomorelo@utb.edu.co`)*  
-*Grupo 2 — Analítica y Minería de Datos — Universidad Tecnológica de Bolívar (2026)*
+*Autores: Daniel Andrés Jiménez Povea y Josué Morelo Castro* 
 
 ---
 

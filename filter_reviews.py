@@ -1,15 +1,13 @@
 """
-Paso 2 del pipeline: filtrar review.json usando los business_id
-que ya quedaron guardados en el paso anterior.
-
+Filtrado del dataset de resenas (review.json) basado en los negocios previamente seleccionados.
+Segundo paso del pipeline en cascada.
 """
 
 import polars as pl
 
 from config import REVIEW_PATH, PROCESSED_DIR
 
-# Columnas necesarias para el score de sentimiento y las ventanas
-# de observacion y prediccion
+# Atributos requeridos para calculo de sentimiento y caracteristicas temporales
 COLUMNS = [
     "review_id",
     "user_id",
@@ -22,17 +20,16 @@ COLUMNS = [
 
 
 def filter_reviews(business_parquet: str, output_name: str) -> pl.DataFrame:
-    """Filtra las reseñas que pertenecen a los negocios de una ciudad especifica."""
+    """Filtra resenas correspondientes a negocios de la region y las exporta a Parquet."""
 
-    # ids de negocios de la ciudad, ya filtrados en el paso 1
+    # Identificadores de negocios validos para la region
     business_ids = pl.read_parquet(PROCESSED_DIR / business_parquet).select(
         "business_id"
     )
 
     lf = pl.scan_ndjson(REVIEW_PATH)
 
-    # el join filtra: solo se quedan las reviews cuyo business_id
-    # esta en la lista de negocios de la ciudad
+    # Filtrado por join interno contra los negocios de la ciudad objetivo
     filtered = (
         lf.join(business_ids.lazy(), on="business_id", how="inner")
         .select(COLUMNS)

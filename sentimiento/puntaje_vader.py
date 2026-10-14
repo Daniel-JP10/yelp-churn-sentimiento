@@ -1,6 +1,6 @@
 """
-Puntaje de sentimiento con VADER, entre -1 y 1.
-Funciona en CPU y es rapido, por eso se usa tambien en la pagina web.
+Calculo de polaridad de sentimiento mediante VADER (SentimentIntensityAnalyzer).
+Genera puntuaciones continuas normalizadas en el intervalo [-1.0, 1.0].
 """
 
 import polars as pl
@@ -10,11 +10,12 @@ _analizador = SentimentIntensityAnalyzer()
 
 
 def puntaje_vader(texto: str) -> float:
-    # compound resume el tono total del texto
+    """Calcula la metrica 'compound' de polaridad para el texto proporcionado."""
     return _analizador.polarity_scores(texto)["compound"]
 
 
 def agregar_vader(datos: pl.DataFrame) -> pl.DataFrame:
+    """Agrega la columna 'puntaje_vader' al DataFrame de resenas."""
     puntajes = [puntaje_vader(texto) for texto in datos["texto"].to_list()]
     return datos.with_columns(
         pl.Series("puntaje_vader", puntajes, dtype=pl.Float32)

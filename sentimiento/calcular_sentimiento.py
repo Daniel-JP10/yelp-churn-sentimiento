@@ -1,10 +1,6 @@
 """
-Calcula puntaje_vader y estrellas_bert por resena sobre las mismas
-filas, y guarda el resultado en data/processed/sentimiento.
-
-Uso, desde la raiz del repo:
-  python sentimiento/calcular_sentimiento.py
-  python sentimiento/calcular_sentimiento.py --ciudad tampa --limite 200
+Calculo y enriquecimiento de resenas con metricas de polaridad VADER y clasificacion BERT.
+Alinea ambos estimadores sobre los mismos registros y consolida los resultados.
 """
 
 import argparse
@@ -22,7 +18,7 @@ from puntaje_vader import agregar_vader
 
 
 def elegir_usuarios(datos: pl.DataFrame, fraccion: float) -> pl.DataFrame:
-    # seleccion fija por usuario, conserva todo su historial
+    """Muestreo determinista a nivel de usuario para preservar la serie temporal completa de resenas."""
     if fraccion >= 1.0:
         return datos
     corte = int(fraccion * 1000)
@@ -30,12 +26,13 @@ def elegir_usuarios(datos: pl.DataFrame, fraccion: float) -> pl.DataFrame:
 
 
 def calcular(ciudad: str, limite: int | None = None) -> pl.DataFrame:
+    """Ejecuta la inferencia combinada de VADER y BERT para la ciudad especificada."""
     DIR_SALIDA.mkdir(parents=True, exist_ok=True)
 
     datos = pl.read_parquet(DIR_ENTRADA / f"review_{ciudad}_limpio.parquet")
     datos = elegir_usuarios(datos, FRACCION_USUARIOS).sort("review_id")
 
-    # la prueba usa pocas filas y no guarda parciales
+    # Modo de prueba con subconjunto acotado sin persistencia de parciales
     if limite:
         datos = datos.head(limite)
 

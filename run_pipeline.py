@@ -1,9 +1,6 @@
 """
-Corre el pipeline completo en el orden correcto: negocios, luego
-reseñas, luego usuarios. Cada paso depende del anterior, por eso
-el orden importa.
-
-Uso: python run_pipeline.py
+Orquestador secuencial del pipeline de filtrado de datos de Yelp:
+ejecuta de forma ordenada el filtrado de negocios, resenas y usuarios.
 """
 
 from config import CITY_TRAIN, STATE_TRAIN, CITY_TEST, STATE_TEST

@@ -1,6 +1,5 @@
 """
-Corre la limpieza completa: negocios, resenas y usuarios.
-Uso: python limpieza/ejecutar_limpieza.py, desde la raiz del repo.
+Ejecucion integral del pipeline de limpieza y consistencia de datos para negocios, resenas y usuarios.
 """
 
 from config_limpieza import CIUDADES
@@ -15,8 +14,7 @@ def main():
         limpiar_negocios(ciudad)
         limpiar_resenas(ciudad)
         limpiar_usuarios(ciudad)
-        # las tres funciones anteriores filtran cada tabla por separado,
-        # este paso deja resenas y usuarios mutuamente consistentes
+        # Garantizar consistencia e integridad referencial cruzada entre tablas
         sincronizar_integridad(ciudad)
 
 

@@ -1,32 +1,27 @@
 """
-Configuracion del calculo de sentimiento.
+Configuracion de inferencia y extraccion de caracteristicas de sentimiento (BERT y VADER).
 """
 
 import os
 from pathlib import Path
 
+# Directorios de entrada, salida y persistencia de checkpoints parciales
 DIR_ENTRADA = Path("data/processed/limpio")
 DIR_SALIDA = Path("data/processed/sentimiento")
 DIR_PARCIALES = DIR_SALIDA / "parciales"
 
 CIUDADES = ["philadelphia", "tampa"]
 
-# modelo que predice de 1 a 5 estrellas a partir del texto
+# Modelo preentrenado de clasificacion de estrellas (1-5) a partir de texto
 MODELO_BERT = os.environ.get(
     "MODELO_BERT", "nlptown/bert-base-multilingual-uncased-sentiment"
 )
 
-# tokens maximos por resena, el resto del texto se corta
+# Parametros de tokenizacion y procesamiento por lotes (batch inference)
 LARGO_MAX = 256
-
-# resenas por lote en la inferencia
 TAM_LOTE = 32
-
-# resenas por archivo parcial, permite retomar si se corta
 TAM_PARCIAL = 20000
 
-# fraccion de usuarios a procesar, 1.0 son todos
+# Muestreo estratificado de usuarios y optimizacion de inferencia en CPU
 FRACCION_USUARIOS = 0.10
-
-# cuantizacion dinamica, acelera la CPU y se ignora con GPU
 USAR_CUANTIZACION = True
