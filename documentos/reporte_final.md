@@ -91,14 +91,14 @@ Se analizó de forma rigurosa la conveniencia de aplicar Isotonic Regression sob
 
 | Decisión Metodológica | Instancia / Protocolo | Evidencia Observada y Decisión Estadística | Efecto Formal sobre el Pipeline y Tampa |
 | :--- | :--- | :--- | :--- |
-| **Elección de los percentiles 30 y 70 como cortes** | Usuario / Protocolo de negocio | Se observó que en la validación de Filadelfia los deciles D1-D3 agrupaban riesgo marcadamente bajo (tasa < 25%), D4-D7 representaban el segmento medio (~40-45%), y D8-D10 agrupaban alto riesgo (>55%). Los valores numéricos $\tau_{\text{bajo}}=0.296023$ y $\tau_{\text{alto}}=0.519761$ se calcularon exclusivamente sobre entrenamiento OOF. | **Ninguno sobre el cálculo numérico:** Los umbrales quedaron congelados en el pre-registro antes de abrir Tampa y se aplicaron sin recalibrar ni ajustar. Tampa es totalmente ciego a esta partición. |
-| **Descarte de las 11 variables de sesiones / BG-NBD** | Protocolo de parsimonia | **Decisión basada en CV (5 pliegues):** ROC-AUC CV con 30 variables = **0.74065** vs 19 variables comunes = **0.74052**, representando un $\Delta = +0.00013$ ($s_{n-1} = 0.00094$). Esta ganancia no superó el umbral pre-especificado de parsimonia de **+0.005**. En validación, el AUC ajustado fue 0.74861 (30 variables) vs 0.74821 (19 variables), $\Delta = +0.00040$. | **Fijó el espacio de variables:** Tampa se evalúa estrictamente con M1 (19 comunes), M2 (19+12 VADER) y M3 (19+12 BERT), eliminando la carga de ingeniería de sesiones. |
+| **Elección de los percentiles 30 y 70 como cortes** | Usuario / Protocolo de negocio | Se observó que en la validación de Filadelfia los deciles D1-D3 agrupaban riesgo marcadamente bajo (tasa < 25%), D4-D7 representaban el segmento medio (~40-45%), y D8-D10 agrupaban alto riesgo (>55%). Los valores numéricos $`\tau_{\text{bajo}}=0.296023`$ y $`\tau_{\text{alto}}=0.519761`$ se calcularon exclusivamente sobre entrenamiento OOF. | **Ninguno sobre el cálculo numérico:** Los umbrales quedaron congelados en el pre-registro antes de abrir Tampa y se aplicaron sin recalibrar ni ajustar. Tampa es totalmente ciego a esta partición. |
+| **Descarte de las 11 variables de sesiones / BG-NBD** | Protocolo de parsimonia | **Decisión basada en CV (5 pliegues):** ROC-AUC CV con 30 variables = **0.74065** vs 19 variables comunes = **0.74052**, representando un $\Delta = +0.00013$ ($`s_{n-1} = 0.00094`$). Esta ganancia no superó el umbral pre-especificado de parsimonia de **+0.005**. En validación, el AUC ajustado fue 0.74861 (30 variables) vs 0.74821 (19 variables), $\Delta = +0.00040$. | **Fijó el espacio de variables:** Tampa se evalúa estrictamente con M1 (19 comunes), M2 (19+12 VADER) y M3 (19+12 BERT), eliminando la carga de ingeniería de sesiones. |
 | **Descarte del meta-modelo de apilamiento (Stacking)** | Auditoría metodológica | En CV de 5 pliegues, la diferencia pareada media fue de apenas **+0.00037** ($t = 1.18, p = 0.29$). En validación, el ROC-AUC fue 0.74660 (Stacking) vs 0.74552 (XGBoost base). El apilamiento degradó sistemáticamente el Brier Score: en validación aumentó de **0.19814 a 0.19873**; en predicciones OOF aumentó de **0.19979 a 0.20027**. | **Fijó la arquitectura:** Tampa se evalúa directamente con árboles potenciados por gradiente (`MODELO-100`) sin capas meta-lineales ni meta-ensambles. |
 
 ---
 
 ### 2.4 Composición del Riesgo y Ancho de Bandas frente a la Actividad (A2, E7, E7a, Errata 3)
-Se auditó la aparente paradoja de que la correlación marginal entre la actividad del usuario ($\ln(\text{n\_resenas})$) y la amplitud de las bandas de incertidumbre fuese negativa ($r = -0.2044$), mientras que la correlación parcial controlando por la varianza de la probabilidad fuese positiva ($r = +0.1886$):
+Se auditó la aparente paradoja de que la correlación marginal entre la actividad del usuario ($`\ln(\text{n\_resenas})`$) y la amplitud de las bandas de incertidumbre fuese negativa ($r = -0.2044$), mientras que la correlación parcial controlando por la varianza de la probabilidad fuese positiva ($r = +0.1886$):
 1. **Composición del riesgo por tramo de actividad:**
    - Tramo 1 (2 reseñas): 341 usuarios; 22.29% en tercil bajo, 40.76% en medio, 36.95% en alto.
    - Tramo 2 (3-5 reseñas): 521 usuarios; 24.38% en bajo, 41.65% en medio, 33.97% en alto.
@@ -107,7 +107,7 @@ Se auditó la aparente paradoja de que la correlación marginal entre la activid
 2. **Explicación matemática (Errata 3):**
    - La varianza de una variable Bernoulli es máxima ($0.25$) en $p = 0.50$. En el tercil bajo de probabilidad ($p < 0.316$), el producto $p(1-p)$ disminuye monótonamente por debajo de $0.216$.
    - Como más del 80% de los usuarios de alta actividad se sitúan en el tercil bajo, exhiben un menor $p(1-p)$ ($\le 0.216$), lo que induce artificialmente bandas más estrechas a nivel marginal.
-   - Dentro de los terciles donde la probabilidad se mantiene aproximadamente homogénea, la correlación entre $\ln(\text{n\_resenas})$ y el ancho es positiva: **+0.3534** en el tercil medio y **+0.3772** en el tercil alto.
+   - Dentro de los terciles donde la probabilidad se mantiene aproximadamente homogénea, la correlación entre $`\ln(\text{n\_resenas})`$ y el ancho es positiva: **+0.3534** en el tercil medio y **+0.3772** en el tercil alto.
 3. **Hipótesis de densidad local confirmada:** La correlación parcial de Spearman entre el logaritmo de la densidad local de entrenamiento y la desviación estándar bootstrap es **$\rho = -0.3882$** (IC 95%: [-0.4345, -0.3370]), confirmando que a mayor densidad de observaciones en el vecindario del espacio de características, menor es la dispersión de las réplicas del modelo.
 
 ---
@@ -165,7 +165,7 @@ La evaluación se ejecutó de forma limpia y completa en una sola corrida (`task
 ### B2. Diferencias Pareadas en Mismas Muestras Bootstrap (B=2000)
 
 #### Contrastes Primarios de Sentimiento con Corrección de Multiplicidad de Holm
-Siguiendo la regla pre-registrada (E10a y pre-registro v2), los dos contrastes primarios en ROC-AUC se evaluaron con corrección de Holm ($\alpha_1 = 0.05/2 = 0.025$, $\alpha_2 = 0.05/1 = 0.05$):
+Siguiendo la regla pre-registrada (E10a y pre-registro v2), los dos contrastes primarios en ROC-AUC se evaluaron con corrección de Holm ($`\alpha_1 = 0.05/2 = 0.025`$, $`\alpha_2 = 0.05/1 = 0.05`$):
 
 | Contraste Primario | $\Delta$ Puntual | p-valor Bootstrap | Umbral Holm ($\alpha$) | IC 95% Estándar | IC Ajustado Holm | Declaración Pre-registrada Formal |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -190,9 +190,9 @@ Siguiendo la regla pre-registrada (E10a y pre-registro v2), los dos contrastes p
 - Regresión de Cox: $\text{logit}(P(y=1)) = \alpha + \beta \times \text{logit}(p)$.
 - Calibration-in-the-large (CITL): ajuste con pendiente restringida $\beta = 1$.
 - Descomposición de Murphy: $\text{Uncertainty} = 0.4068 \times (1 - 0.4068) = 0.24131$.
-- Intercepto informativo de recalibración: $\alpha_{\text{recal}} = \text{logit}(\bar{y}) - \text{logit}(\bar{p})$ (calculado exclusivamente como dato informativo sin ser aplicado).
+- Intercepto informativo de recalibración: $`\alpha_{\text{recal}} = \text{logit}(\bar{y}) - \text{logit}(\bar{p})`$ (calculado exclusivamente como dato informativo sin ser aplicado).
 
-| Modelo | Intercepto $\alpha$ | IC 95% $\alpha$ | Pendiente $\beta$ | IC 95% $\beta$ | CITL | $\alpha_{\text{recal}}$ (Info) | $\bar{p}$ Predicha | $\bar{y}$ Real | Error $\Delta$ (pp) | ECE (10 Deciles) |
+| Modelo | Intercepto $\alpha$ | IC 95% $\alpha$ | Pendiente $\beta$ | IC 95% $\beta$ | CITL | $`\alpha_{\text{recal}}`$ (Info) | $\bar{p}$ Predicha | $\bar{y}$ Real | Error $\Delta$ (pp) | ECE (10 Deciles) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **M1** | -0.0663 | [-0.1417, +0.0086] | 1.0257 | [0.9375, 1.1265] | -0.0712 | -0.0601 | 42.13% | 40.68% | **+1.45 pp** | **0.0151** (1.51 pp) |
 | **M2** | -0.0670 | [-0.1418, +0.0072] | 1.0380 | [0.9491, 1.1359] | -0.0741 | -0.0631 | 42.20% | 40.68% | **+1.52 pp** | **0.0196** (1.96 pp) |
@@ -229,13 +229,13 @@ Siguiendo la regla pre-registrada (E10a y pre-registro v2), los dos contrastes p
 ---
 
 ### B4. Distribución y Lift por Niveles de Riesgo Congelados (M1)
-Umbrales fijos pre-registrados: $\tau_{\text{bajo}} = 0.296023$, $\tau_{\text{alto}} = 0.519761$.
+Umbrales fijos pre-registrados: $`\tau_{\text{bajo}} = 0.296023`$, $`\tau_{\text{alto}} = 0.519761`$.
 
 | Nivel de Riesgo | n | % de Cohorte Tampa | % Cohorte Esperado (Filadelfia OOF) | Diferencia de Distribución (pp) | Fugas Observadas | Tasa Real de Fuga | IC Wilson 95% Tasa Real | Lift vs Tasa Base (40.68%) | IC 95% Bootstrap Lift |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Bajo** ($p < \tau_{\text{bajo}}$) | 1,004 | 26.89% | 28.97% | **-2.08 pp** | 147 | **14.64%** | [12.59%, 16.96%] | **0.360** | [0.310, 0.411] |
-| **Medio** ($\tau_{\text{bajo}} \le p \le \tau_{\text{alto}}$) | 1,499 | 40.14% | 39.49% | **+0.65 pp** | 600 | **40.03%** | [37.57%, 42.53%] | **0.984** | [0.936, 1.031] |
-| **Alto** ($p > \tau_{\text{alto}}$) | 1,231 | 32.97% | 31.54% | **+1.43 pp** | 772 | **62.71%** | [59.98%, 65.37%] | **1.542** | [1.483, 1.601] |
+| **Bajo** ($`p < \tau_{\text{bajo}}`$) | 1,004 | 26.89% | 28.97% | **-2.08 pp** | 147 | **14.64%** | [12.59%, 16.96%] | **0.360** | [0.310, 0.411] |
+| **Medio** ($`\tau_{\text{bajo}} \le p \le \tau_{\text{alto}}`$) | 1,499 | 40.14% | 39.49% | **+0.65 pp** | 600 | **40.03%** | [37.57%, 42.53%] | **0.984** | [0.936, 1.031] |
+| **Alto** ($`p > \tau_{\text{alto}}`$) | 1,231 | 32.97% | 31.54% | **+1.43 pp** | 772 | **62.71%** | [59.98%, 65.37%] | **1.542** | [1.483, 1.601] |
 | **Verificación Total** | **3,734** | **100.00%** | **100.00%** | **0.00 pp** | **1,519** | **40.68%** | — | **1.000** | — |
 
 *Verificación de integridad:* $\sum n = 3,734$; $\sum \text{Fugas} = 1,519$.
@@ -255,8 +255,8 @@ Umbrales fijos pre-registrados: $\tau_{\text{bajo}} = 0.296023$, $\tau_{\text{al
 ---
 
 ### B6. Bandas Bootstrap Crudas (200 Réplicas Congeladas)
-- **Semiamplitud media $(p_{90} - p_{10}) / 2$:** **0.0372** (3.72 pp).
-- **Desviación estándar media $s_{\text{boot}}$:** **0.0294** (2.94 pp).
+- **Semiamplitud media $`(p_{90} - p_{10}) / 2`$:** **0.0372** (3.72 pp).
+- **Desviación estándar media $`s_{\text{boot}}`$:** **0.0294** (2.94 pp).
 - **Ratio semiamplitud media / desviación media:** **1.2631**.
 - **Rótulo metodológico obligatorio:**  
   *"Estas bandas reflejan la estabilidad de la predicción del modelo ante la variación de la muestra de entrenamiento; no son intervalos de predicción individuales."*
@@ -266,7 +266,7 @@ Umbrales fijos pre-registrados: $\tau_{\text{bajo}} = 0.296023$, $\tau_{\text{al
 ### B7. Diagnóstico Venn-Abers (`MODELO-80`)
 > ### DIAGNÓSTICO — NO USADO EN PRODUCCIÓN NI EVALUACIÓN PRIMARIA
 
-| Decil | n | Banda Media $[p_0, p_1]$ | Amplitud Media de Banda | Tasa Real Observada | ¿Tasa del Decil Cubierta en Banda Media? | Cobertura Puntual Binaria $(y_i \in [p_{0,i}, p_{1,i}])$ | IC Wilson 95% Cobertura Puntual |
+| Decil | n | Banda Media $`[p_0, p_1]`$ | Amplitud Media de Banda | Tasa Real Observada | ¿Tasa del Decil Cubierta en Banda Media? | Cobertura Puntual Binaria $`(y_i \in [p_{0,i}, p_{1,i}])`$ | IC Wilson 95% Cobertura Puntual |
 | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **D1** | 374 | [0.0832, 0.0956] | 0.0125 | 5.35% | No (tasa < cota inf) | 97 / 374 (25.94%) | [21.75%, 30.63%] |
 | **D2** | 373 | [0.1799, 0.1880] | 0.0080 | 16.35% | No (tasa < cota inf) | 0 / 373 (0.00%) | [0.00%, 1.00%] |
@@ -306,6 +306,6 @@ Umbrales fijos pre-registrados: $\tau_{\text{bajo}} = 0.296023$, $\tau_{\text{al
 2. **Transferencia Geográfica y Robustez de Calibración:**  
    Al aplicarse sobre una ciudad foránea con desvío poblacional (tasa de fuga del 40.68% en Tampa vs 40.77% en Filadelfia), el modelo sin recalibrar retuvo una pendiente de calibración prácticamente unitaria ($\beta = 1.0257$, IC 95%: [0.9375, 1.1265]) y un ECE de **1.51 pp**, con un error en probabilidad media de apenas **+1.45 pp** (conforme a la expectativa pre-registrada de ~+2 pp).
 3. **Poder de Segmentación Operativa:**  
-   Los umbrales congelados $\tau_{\text{bajo}} = 0.296023$ y $\tau_{\text{alto}} = 0.519761$ aislaron en Tampa un segmento de Alto Riesgo del 32.97% de la cohorte con una tasa real de fuga del **62.71%** (Lift de **1.542**), y un segmento de Bajo Riesgo del 26.89% de la cohorte con una tasa del **14.64%** (Lift de **0.360**). En estrategias de priorización top 10% de mayor riesgo relativo, el modelo capturó una precisión del **74.06%** (Lift de **1.821**).
+   Los umbrales congelados $`\tau_{\text{bajo}} = 0.296023`$ y $`\tau_{\text{alto}} = 0.519761`$ aislaron en Tampa un segmento de Alto Riesgo del 32.97% de la cohorte con una tasa real de fuga del **62.71%** (Lift de **1.542**), y un segmento de Bajo Riesgo del 26.89% de la cohorte con una tasa del **14.64%** (Lift de **0.360**). En estrategias de priorización top 10% de mayor riesgo relativo, el modelo capturó una precisión del **74.06%** (Lift de **1.821**).
 4. **Parsimonia Metodológica:**  
    Ni las 11 variables de sesiones/BG-NBD ni los modelos de apilamiento ni las características derivadas de análisis de sentimiento (VADER y BERT) justificaron su complejidad frente al conjunto compacto de 19 variables comunes de comportamiento y calificación histórica.

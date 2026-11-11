@@ -2,8 +2,8 @@
 
 **Estado de Ejecución del Roadmap, Evidencia Empírica y Síntesis de Hallazgos Reales**  
 *Proyecto: Sistema de Alerta Temprana para Predicción de Fuga de Clientes (Yelp Open Dataset)*  
-*Autores: Daniel Andrés Jiménez Povea (`dpovea@utb.edu.co`) y Josué Morelo Castro (`Jomorelo@utb.edu.co`)*  
-*Grupo 2 — Analítica y Minería de Datos — Universidad Tecnológica de Bolívar (2026)*
+*Autores: Daniel Andrés Jiménez Povea
+Josué Morelo Castro 
 
 ---
 

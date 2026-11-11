@@ -59,7 +59,7 @@ Fuente: `data/processed/modelo/metricas_experimento.json`:
 
 ## 3. Promedios Esperados de Sentimiento y Formulación de Residuos
 
-Para calcular las características de residuo afectivo sin fuga prospectiva, se pre-calcularon los valores esperados de polaridad condicionados por el número entero de estrellas utilizando exclusivamente reseñas publicadas antes de la fecha de corte ($T_{\text{corte}} = \text{2019-01-01}$) en Filadelfia.
+Para calcular las características de residuo afectivo sin fuga prospectiva, se pre-calcularon los valores esperados de polaridad condicionados por el número entero de estrellas utilizando exclusivamente reseñas publicadas antes de la fecha de corte ($`T_{\text{corte}} = \text{2019-01-01}`$) en Filadelfia.
 
 Fuente: `data/processed/modelo/promedios_esperados_sentimiento.json`:
 
@@ -73,8 +73,12 @@ Fuente: `data/processed/modelo/promedios_esperados_sentimiento.json`:
 
 ### Formulación Matemática de los Residuos a Nivel de Reseña
 Para la reseña $j$ del usuario $i$:
-$$\text{residuo\_vader}_{i,j} = \text{puntaje\_vader}_{i,j} - \mathbb{E}[VADER \mid \text{stars}_{i,j}]$$
-$$\text{residuo\_bert}_{i,j} = \text{estrellas\_bert}_{i,j} - \mathbb{E}[BERT \mid \text{stars}_{i,j}]$$
+```math
+\text{residuo\_vader}_{i,j} = \text{puntaje\_vader}_{i,j} - \mathbb{E}[VADER \mid \text{stars}_{i,j}]
+```
+```math
+\text{residuo\_bert}_{i,j} = \text{estrellas\_bert}_{i,j} - \mathbb{E}[BERT \mid \text{stars}_{i,j}]
+```
 
 A partir de estos residuos a nivel transaccional, se extrajeron a nivel de usuario en observación:
 * Promedio del residuo: `vader_residuo_medio_obs`, `bert_residuo_medio_obs`.
@@ -91,9 +95,13 @@ A partir de estos residuos a nivel transaccional, se extrajeron a nivel de usuar
 * **Entrada:** Texto crudo de la reseña en inglés (truncado a `LARGO_MAX = 256` tokens).
 * **Inferencia:** Evaluado por lotes con PyTorch (`torch.no_grad()`), procesando batches secuenciales con guardado automático de archivos parquet parciales en `data/processed/sentimiento/parciales/bert_<ciudad>_<lote>.parquet` para tolerancia a fallos.
 * **Cálculo de Estrellas Continuas:**
-  Sean $p_1, p_2, p_3, p_4, p_5$ las probabilidades resultantes de la capa Softmax para las clases de 1 a 5 estrellas:
-  $$\text{estrellas\_bert} = \sum_{k=1}^5 k \cdot p_k$$
-  $$\text{confianza\_bert} = \max_{k \in \{1,\dots,5\}} p_k$$
+  Sean $`p_1, p_2, p_3, p_4, p_5`$ las probabilidades resultantes de la capa Softmax para las clases de 1 a 5 estrellas:
+  ```math
+  \text{estrellas\_bert} = \sum_{k=1}^5 k \cdot p_k
+  ```
+  ```math
+  \text{confianza\_bert} = \max_{k \in \{1,\dots,5\}} p_k
+  ```
 
 ### 4.2 Modelo VADER
 * **Librería:** `vaderSentiment.vaderSentiment.SentimentIntensityAnalyzer`.
@@ -105,25 +113,25 @@ A partir de estos residuos a nivel transaccional, se extrajeron a nivel de usuar
 
 Implementadas en `modelo/caracteristicas.py`:
 
-1. `n_resenas_obs`: $|R_{\text{obs}}|$, conteo de reseñas del usuario en $[T_{\text{corte}}-12, T_{\text{corte}}]$.
+1. `n_resenas_obs`: $`|R_{\text{obs}}|`$, conteo de reseñas del usuario en $`[T_{\text{corte}}-12, T_{\text{corte}}]`$.
 2. `n_meses_obs`: Número de meses calendarios únicos con al menos 1 reseña en observación.
-3. `dias_activo_obs`: $\max(t_j) - \min(t_j)$, donde $t_j$ es la fecha de la reseña en días.
-4. `recencia_dias_obs`: $T_{\text{corte}} - \max(t_j)$, días desde la última reseña hasta la fecha de corte.
-5. `intervalo_medio_resenas_dias_obs`: $\frac{\text{dias\_activo\_obs}}{|R_{\text{obs}}| - 1}$ si $|R_{\text{obs}}| > 1$, o $0.0$ si $|R_{\text{obs}}| = 1$.
-6. `cadencia_mensual_obs`: $\frac{|R_{\text{obs}}|}{\text{n\_meses\_obs}}$.
+3. `dias_activo_obs`: $`\max(t_j) - \min(t_j)`$, donde $`t_j`$ es la fecha de la reseña en días.
+4. `recencia_dias_obs`: $`T_{\text{corte}} - \max(t_j)`$, días desde la última reseña hasta la fecha de corte.
+5. `intervalo_medio_resenas_dias_obs`: $`\frac{\text{dias\_activo\_obs}}{|R_{\text{obs}}| - 1}`$ si $`|R_{\text{obs}}| > 1`$, o $0.0$ si $`|R_{\text{obs}}| = 1`$.
+6. `cadencia_mensual_obs`: $`\frac{|R_{\text{obs}}|}{\text{n\_meses\_obs}}`$.
 7. `n_negocios_obs`: Número de identificadores únicos `business_id` evaluados por el usuario en observación.
-8. `ratio_negocios_unicos_obs`: $\frac{\text{n\_negocios\_obs}}{|R_{\text{obs}}|}$.
-9. `n_resenas_previas`: Conteo de reseñas históricas del usuario con fecha $t < T_{\text{corte}} - 12\text{ meses}$.
-10. `antiguedad_primera_resena_dias`: $T_{\text{corte}} - t_{\text{primera\_historica}}$.
-11. `ratio_obs_vs_total`: $\frac{|R_{\text{obs}}|}{|R_{\text{obs}}| + \text{n\_resenas\_previas}}$.
-12. `stars_media_obs`: $\frac{1}{|R_{\text{obs}}|} \sum_{j} s_j$, media aritmética de estrellas en observación.
-13. `stars_std_obs`: Desviación estándar muestral de las estrellas ($0.0$ si $|R_{\text{obs}}| = 1$).
-14. `stars_min_obs`: $\min_{j}(s_j)$.
-15. `stars_max_obs`: $\max_{j}(s_j)$.
+8. `ratio_negocios_unicos_obs`: $`\frac{\text{n\_negocios\_obs}}{|R_{\text{obs}}|}`$.
+9. `n_resenas_previas`: Conteo de reseñas históricas del usuario con fecha $`t < T_{\text{corte}} - 12\text{ meses}`$.
+10. `antiguedad_primera_resena_dias`: $`T_{\text{corte}} - t_{\text{primera\_historica}}`$.
+11. `ratio_obs_vs_total`: $`\frac{|R_{\text{obs}}|}{|R_{\text{obs}}| + \text{n\_resenas\_previas}}`$.
+12. `stars_media_obs`: $`\frac{1}{|R_{\text{obs}}|} \sum_{j} s_j`$, media aritmética de estrellas en observación.
+13. `stars_std_obs`: Desviación estándar muestral de las estrellas ($0.0$ si $`|R_{\text{obs}}| = 1`$).
+14. `stars_min_obs`: $`\min_{j}(s_j)`$.
+15. `stars_max_obs`: $`\max_{j}(s_j)`$.
 16. `stars_primera_obs`: Calificación de la reseña con menor fecha en la ventana.
 17. `stars_ultima_obs`: Calificación de la reseña con mayor fecha en la ventana.
-18. `stars_delta_obs`: $\text{stars\_ultima\_obs} - \text{stars\_primera\_obs}$.
-19. `pendiente_stars_obs`: Pendiente de la regresión lineal por mínimos cuadrados ordinarios (OLS) de las calificaciones $s_j$ frente a los días transcurridos $t_j - \min(t_k)$ dentro de la ventana de observación ($0.0$ si $|R_{\text{obs}}| < 2$ o si todas las reseñas ocurrieron el mismo día).
+18. `stars_delta_obs`: $`\text{stars\_ultima\_obs} - \text{stars\_primera\_obs}`$.
+19. `pendiente_stars_obs`: Pendiente de la regresión lineal por mínimos cuadrados ordinarios (OLS) de las calificaciones $`s_j`$ frente a los días transcurridos $`t_j - \min(t_k)`$ dentro de la ventana de observación ($0.0$ si $`|R_{\text{obs}}| < 2`$ o si todas las reseñas ocurrieron el mismo día).
 
 ---
 
