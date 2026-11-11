@@ -1,235 +1,355 @@
-# Sistema de Alerta Temprana para Predicción de Fuga de Clientes
+# Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa
 
-**Evidencia empírica sobre modelado multicorte, neutralidad del sentimiento textual y transferencia geográfica de calibración en el Yelp Open Dataset.**
+**Sistema de alerta temprana de fuga de clientes en una plataforma no contractual, con entrenamiento multicorte en Filadelfia y prueba externa pre-registrada en Tampa (Yelp Open Dataset).**
 
-*Autores: Daniel Andrés Jiménez Povea y Josué Morelo Castro* 
+*Autores: Daniel Andrés Jiménez Povea y Josué Morelo Castro*
 
----
-
-## 1. Resumen Ejecutivo y Storytelling del Proyecto
-
-### El Problema: El Abandono Silencioso en Plataformas No Contractuales
-En plataformas de contenido generado por usuarios (UGC) como Yelp, TripAdvisor o redes comunitarias, los clientes no firman contratos ni emiten notificaciones formales de cancelación. El abandono (*churn*) ocurre en silencio: un usuario simplemente deja de publicar reseñas y recomendaciones. Detectar la deserción una vez consumada una inactividad prolongada resulta tardío e inútil para fines de negocio; la intervención preventiva requiere identificar la probabilidad de abandono mientras el usuario aún interactúa activamente.
-
-### La Hipótesis Inicial frente a la Evidencia Empírica
-Al inicio de esta investigación, y en consonancia con la literatura reciente en procesamiento de lenguaje natural (NLP) y marketing relacional, se planteó como hipótesis central que el tono afectivo del texto de las reseñas (medido mediante modelos léxicos como VADER o representaciones densas con Transformers como BERT) anticiparía el abandono con una precisión superior a la de los datos conductuales estructurados. Asimismo, se contemplaba que modelos complejos de apilamiento (*Stacking*) o regresiones cuantílicas asimétricas superarían a los clasificadores basados en árboles.
-
-Tras una exhaustiva agenda experimental gobernada por pre-registro inmutable y evaluación ciega en un dominio foráneo (Tampa, FL, con 3,734 usuarios independientes), los datos arrojaron una conclusión científica contundente: **el principio de parsimonia superó a la complejidad metodológica en todas las dimensiones evaluadas**.
-
-1. **Neutralidad del sentimiento textual:** La inclusión de características evolutivas de sentimiento extraídas por VADER o BERT no aportó ganancia discriminativa estadísticamente detectable sobre el espacio parsimonioso de 19 variables comunes de cadencia y estrellas históricas ($\Delta \text{ROC-AUC} \in [-0.0025, +0.0035]$; contrastes ajustados por Bonferroni-Holm con $p = 0.8440$ y $p = 0.3300$). En este dominio, la calificación explícita en estrellas y la recencia absorben por completo la señal que el texto intenta capturar, permitiendo a los sistemas en producción prescindir del costoso cómputo de inferencia de Transformers.
-2. **Cuantificación real del beneficio multicorte:** Frente a un modelo tradicional entrenado sobre un único corte temporal, el esquema longitudinal de 5 cortes semestrales (23,306 observaciones de 12,003 usuarios) aportó una mejora modesta pero consistente de $+0.0063$ de ROC-AUC en validación interna ($p = 0.1800$) y $+0.0060$ en prueba externa, reduciendo la varianza del Brier Score en $-0.0028$ y $-0.0025$ puntos respectivamente.
-3. **Transferencia geográfica de calibración:** Sin necesidad de recalibración, el modelo parsimonioso XGBoost (`MODELO-100` M1) retuvo en Tampa propiedades de calibración sobresalientes, con pendiente logística $\beta = 1.0257$ (IC 95%: [0.9375, 1.1265]), calibration-in-the-large $\text{CITL} = -0.0712$ y un Expected Calibration Error ($\text{ECE}$) de apenas $1.51$ puntos porcentuales ($0.0151$).
-4. **Retorno operativo en retención:** En el decil de mayor riesgo poblacional (Top 10%), el sistema alcanza una precisión del 74.06% (Lift de 1.821 frente a la tasa base del 40.68%), permitiendo focalizar de manera óptima los presupuestos de retención preventiva.
 
 ---
 
-## 2. Higiene Temporal y Formulación Metodológica
+## 1. Resumen
 
-### 2.1 Definición Operativa de Fuga (Cero Fuga Temporal)
-Para garantizar la estricta ausencia de fuga prospectiva de información (*data leakage*), la línea de tiempo de cada usuario se divide en dos ventanas disjuntas alrededor de una fecha de corte fija ($T_{\text{corte}}$):
+### Pregunta de investigación
+> ¿En qué medida la evolución del sentimiento expresado en las reseñas de un usuario, combinada con su patrón de actividad, permite anticipar su abandono de una plataforma de reseñas, tomando como caso de estudio Yelp?
 
-* **Ventana de observación:** $[T_{\text{corte}} - 12\text{ meses}, T_{\text{corte}}]$. Todas las variables explicativas se extraen exclusivamente a partir de las reseñas publicadas dentro de este intervalo.
-* **Ventana de predicción (etiquetado):** $(T_{\text{corte}}, T_{\text{corte}} + 12\text{ meses}]$.
-* **Criterio de elegibilidad:** Usuario con actividad regular en observación ($\ge 3$ reseñas en $\ge 2$ meses distintos).
-* **Etiqueta binaria de fuga ($y$):**
-  $$y_i = \begin{cases} 1 & \text{si el usuario no publica ninguna reseña en la ventana de predicción} \\ 0 & \text{si el usuario publica al menos 1 reseña en la ventana de predicción} \end{cases}$$
+En Yelp no existe una cancelación explícita: el usuario simplemente deja de escribir reseñas. Por eso la fuga se define de forma operativa como la **ausencia de reseñas durante los 12 meses posteriores a una fecha de corte**, y detectarla cuando ya ocurrió llega tarde para intervenir.
 
-### 2.2 Diseño Multicorte Longitudinal
-En lugar de depender de un único corte anual expuesto a contingencias estacionales, se construyó un esquema multicorte semestral en Filadelfia que abarca 5 fechas:
-$$T_{\text{corte}} \in \{\text{2017-01-01}, \text{2017-07-01}, \text{2018-01-01}, \text{2018-07-01}, \text{2019-01-01}\}$$
-Esto acumuló 23,306 observaciones de entrenamiento correspondientes a 12,003 usuarios únicos.
+### Objetivos
+* **General:** evaluar el aporte del sentimiento de las reseñas, combinado con la actividad del usuario, a la predicción de su abandono mediante XGBoost, con entrenamiento en Filadelfia y prueba externa en Tampa.
+* **Específicos:**
+  1. Construir y validar un modelo de riesgo con variables de actividad y calificación, bajo una definición de fuga que impida la fuga de información temporal.
+  2. Comparar el desempeño con y sin variables de sentimiento (VADER y BERT) mediante contrastes pareados en la ciudad de prueba.
+  3. Evaluar la calibración y la capacidad de priorización del modelo en Tampa, ciudad no usada en el entrenamiento.
 
-### 2.3 Partición Anidada Agrupada por Usuario (`StratifiedGroupKFold`)
-Dado que un mismo usuario puede aparecer en múltiples cortes semestrales a lo largo de los años, una partición aleatoria estándar provocaría fuga transversal por identidad. Se implementó una validación cruzada anidada agrupada por `user_id`:
-* **Bucle exterior:** 5 pliegues agrupados mediante `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` con `groups = user_id`. Todas las observaciones de un usuario dado quedaron estrictamente confinadas al pliegue de entrenamiento o al de validación fuera de pliegue (OOF).
-* **Ajuste de modelos exteriores:** Cada modelo exterior se ajustó única y exclusivamente sobre las filas de su pliegue de entrenamiento (`train_out_idx`), garantizando predicciones OOF puras sobre los datos de prueba no vistos (`test_out_idx`).
-
----
-
-## 3. Espacio Parsimonioso de Variables
-
-El protocolo experimental redujo el espacio de características de 43 a **19 variables comunes**, descartando 11 variables complejas de sesiones y apilamiento por no superar el umbral fijado de mejora ($\Delta \text{CV} = +0.00013$ frente al umbral $+0.005$):
-
-1. **Cadencia y actividad temporal (6 variables):**
-   * `n_resenas_obs`: Número total de reseñas en la ventana de observación.
-   * `n_meses_obs`: Número de meses calendario con actividad en observación.
-   * `dias_activo_obs`: Días transcurridos entre la primera y la última reseña de observación.
-   * `recencia_dias_obs`: Días desde la última reseña de observación hasta $T_{\text{corte}}$.
-   * `intervalo_medio_resenas_dias_obs`: Tiempo promedio en días entre reseñas sucesivas.
-   * `cadencia_mensual_obs`: Ratio de reseñas por mes activo.
-2. **Exploración comercial e historial previo (5 variables):**
-   * `n_negocios_obs`: Número de negocios distintos evaluados.
-   * `ratio_negocios_unicos_obs`: Diversificación de visitas (`n_negocios_obs / n_resenas_obs`).
-   * `n_resenas_previas`: Reseñas históricas previas al inicio de la ventana de observación.
-   * `antiguedad_primera_resena_dias`: Días desde la primera reseña histórica del usuario hasta $T_{\text{corte}}$.
-   * `ratio_obs_vs_total`: Proporción de la actividad del usuario concentrada en la ventana actual.
-3. **Dinámica de satisfacción y estrellas (8 variables):**
-   * `stars_media_obs`, `stars_std_obs`, `stars_min_obs`, `stars_max_obs`: Distribución de calificaciones.
-   * `stars_primera_obs`, `stars_ultima_obs`: Puntos de inicio y fin en la ventana.
-   * `stars_delta_obs`: Variación neta (`stars_ultima_obs - stars_primera_obs`).
-   * `pendiente_stars_obs`: Pendiente de regresión lineal de las estrellas frente al tiempo.
+### Hallazgos principales
+1. **La actividad reciente concentra la señal.** M1 (19 variables de actividad y calificación) alcanzó en Tampa un ROC-AUC de **0.7355** (IC 95%: 0.7205–0.7513), frente a 0.7455 en la validación de Filadelfia. Una regresión logística con solo recencia y volumen ya logra 0.7021; el árbol potenciado agrega +0.0334.
+2. **El sentimiento no aporta una mejora detectable.** Agregar VADER cambió el ROC-AUC en **−0.0002** (p = 0.8440) y BERT en **+0.0011** (p = 0.3300); ambos intervalos ajustados por Holm incluyen el cero.
+3. **La ventaja del multicorte es pequeña.** Frente a un monocorte con los mismos hiperparámetros, el multicorte ganó +0.0063 en Filadelfia y +0.0052 en Tampa, sin distinguirse de cero.
+4. **La calibración se conserva sin recalibrar.** En Tampa: pendiente 1.0257 (IC 95%: 0.9375–1.1265), calibración global −0.0712 y ECE de **1.51 puntos porcentuales**.
+5. **Priorización útil.** El 10% de usuarios de mayor riesgo tuvo una tasa de fuga de **74.06%**, frente a 40.68% en toda la cohorte (lift 1.821).
 
 ---
 
-## 4. Tabla Oficial de Resultados Canónicos
+## 2. Datos
 
-Las siguientes cifras representan los resultados definitivos, auditados y replicables del proyecto utilizando `MODELO-100` M1 (congelado en `data/processed/modelo/modelos_entrenados/modelo_100_m1.json`):
+* **Fuente:** [Yelp Open Dataset](https://www.yelp.com/dataset) (Yelp Inc.), descargado el 14 de septiembre de 2026; archivos JSON de negocios, reseñas y usuarios (8.82 GB en total con los demás archivos).
+* **Delimitación geográfica:** a partir de los negocios, porque reseñas y usuarios no traen la ciudad.
 
-### 4.1 Métricas Globales de Discriminación y Error Probabilístico
+| Ciudad | Etapa | Reseñas | Usuarios | Negocios |
+| :--- | :--- | ---: | ---: | ---: |
+| Filadelfia | Filtrado inicial | 967,517 | 279,847 | 14,567 |
+| Filadelfia | Tras limpieza y sincronización | 888,280 | 209,217 | 14,567 |
+| Tampa | Filtrado inicial | 454,833 | 165,687 | 9,048 |
+| Tampa | Tras limpieza y sincronización | 406,831 | 122,374 | 9,048 |
 
-| Entorno / Cohorte | Modelo Evaluado | Espacio de Variables | N | ROC-AUC | IC 95% ROC-AUC | PR-AUC | Brier Score | ECE (10 Deciles) |
-| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Validación Filadelfia**<br>*(Corte 2019-01-01)* | **Baseline Monocorte** | 19 Comunes (4,621 train) | 1,170 | **0.7393** | [0.7109, 0.7671] | **0.6318** | **0.2010** | — |
-| | **`MODELO-100` M1 (Oficial)** | 19 Comunes (23,306 train) | 1,170 | **0.7455** | [0.7168, 0.7726] | **0.6445** | **0.1981** | **0.0210** |
-| | *Ganancia Multicorte Val.* | — | — | *+0.0063* | *[-0.0034, +0.0162]* | *+0.0127* | *-0.0028* | — |
-| **Prueba Externa Tampa**<br>*(Corte 2019-01-01)* | **M1 Previo (Monocorte alin.)** | 19 Comunes (monocorte base) | 3,734 | **0.7295** | [0.7138, 0.7452] | **0.6252** | **0.2046** | **0.0195** |
-| | **`MODELO-100` M1 (Primaria E10a)**| 19 Comunes (multicorte) | 3,734 | **0.7355** | [0.7205, 0.7513] | **0.6336** | **0.2021** | **0.0151** |
-| | **`MODELO-100` M2** | 19 Comunes + 12 VADER | 3,734 | **0.7353** | [0.7198, 0.7512] | **0.6322** | **0.2021** | **0.0196** |
-| | **`MODELO-100` M3** | 19 Comunes + 12 BERT | 3,734 | **0.7366** | [0.7214, 0.7525] | **0.6357** | **0.2017** | **0.0188** |
-| | *Ganancia Multicorte Tampa* | — | — | *+0.0060* | *—* | *+0.0084* | *-0.0025* | — |
-
-### 4.2 Tabla Oficial de Calibración por Deciles de M1 en Tampa (N = 3,734)
-
-| Decil | n | Fugas Observadas | Tasa Real Observada | IC Wilson 95% Tasa Real | Probabilidad Media Predicha | Error Absoluto con Signo (pp) | Error Relativo con Signo (%) |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **D1** | 374 | 21 | 5.61% | [3.70%, 8.44%] | 6.66% | +1.05 pp | +18.72% |
-| **D2** | 373 | 59 | 15.82% | [12.43%, 19.92%] | 18.38% | +2.56 pp | +16.18% |
-| **D3** | 373 | 104 | 27.88% | [23.53%, 32.69%] | 27.94% | +0.06 pp | +0.22% |
-| **D4** | 374 | 126 | 33.69% | [29.09%, 38.60%] | 35.79% | +2.10 pp | +6.23% |
-| **D5** | 373 | 140 | 37.53% | [32.78%, 42.54%] | 41.70% | +4.17 pp | +11.11% |
-| **D6** | 373 | 169 | 45.31% | [40.35%, 50.36%] | 46.44% | +1.13 pp | +2.49% |
-| **D7** | 374 | 192 | 51.34% | [46.31%, 56.33%] | 51.02% | -0.32 pp | -0.62% |
-| **D8** | 373 | 208 | 55.76% | [50.71%, 60.69%] | 56.13% | +0.37 pp | +0.66% |
-| **D9** | 373 | 223 | 59.79% | [54.76%, 64.62%] | 62.86% | +3.07 pp | +5.13% |
-| **D10** | 374 | 277 | 74.06% | [69.39%, 78.25%] | 74.39% | +0.33 pp | +0.45% |
-| **Total / Ponderado** | **3,734** | **1,519** | **40.68%** | — | **42.13%** | **Media: +1.45 pp** | — |
-
-* **Consistencia matemática con matrices de confusión:**
-  * Decil D10: 277 fugas $\equiv$ True Positives del corte Top 10% ($k = 374$).
-  * Deciles D10 + D9: $277 + 223 = 500$ fugas $\equiv$ True Positives del corte Top 20% ($k = 747$).
-  * Deciles D10 + D9 + D8: $277 + 223 + 208 = 708$ fugas $\equiv$ True Positives del corte Top 30% ($k = 1,121$).
-* **Expected Calibration Error (ECE):** **1.51 pp** ($0.015148$).
-
-### 4.3 Estratificación Operativa por Capacidad de Intervención (Top-k% en Tampa)
-
-| Esfuerzo de Campaña | k Clientes | Umbral Probabilidad | TP | FP | FN | TN | Precisión | IC Wilson 95% | Recall | Lift Poblacional |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Top 10%** | 374 | 0.6697 | 277 | 97 | 1,242 | 2,118 | **74.06%** | [69.39%, 78.25%] | 18.24% | **1.821** |
-| **Top 20%** | 747 | 0.5927 | 500 | 247 | 1,019 | 1,968 | **66.93%** | [63.48%, 70.21%] | 32.92% | **1.645** |
-| **Top 30%** | 1,121 | 0.5326 | 708 | 413 | 811 | 1,802 | **63.16%** | [60.29%, 65.93%] | 46.61% | **1.553** |
+Las reseñas van de febrero de 2005 a enero de 2022.
 
 ---
 
-## 5. Estructura del Repositorio y Artefactos
+## 3. Metodología
+
+### 3.1 Definición operativa de fuga
+La unidad de análisis es el **usuario en una fecha de corte**.
+
+* **Ventana de observación:** los 12 meses anteriores al corte, más el historial previo.
+* **Ventana de predicción:** los 12 meses posteriores al corte.
+* **Etiqueta:** `fuga = 1` si el usuario no publica ninguna reseña en la ventana de predicción; `0` en caso contrario.
+* **Elegibilidad:** actividad regular, es decir, ≥ 3 reseñas en ≥ 2 meses calendario distintos de la ventana de observación.
+* **Horizonte de 12 meses:** cercano al percentil 90 de los días entre reseñas consecutivas (352 días en Filadelfia, 396 en Tampa), calculado sin etiquetas.
+* **Alcance:** como las reseñas se filtraron por los negocios de cada ciudad, la etiqueta describe el abandono del **mercado local** de Yelp, no necesariamente de toda la plataforma.
+
+### 3.2 Diseño multicorte y conjuntos
+
+| Conjunto | Cortes | Observaciones | Usuarios | Fugas |
+| :--- | :--- | ---: | ---: | ---: |
+| Entrenamiento Filadelfia | 5 semestrales, 2017-01-01 a 2019-01-01 | 23,306 | 12,003 | — |
+| Validación interna Filadelfia | 2019-01-01 (usuarios distintos a los de entrenamiento) | 1,170 | 1,170 | — |
+| Prueba externa Tampa | 2019-01-01 | 3,734 | 3,734 | 1,519 (40.68%) |
+
+El corte de 2019 evita la caída de actividad de 2020.
+
+### 3.3 Preprocesamiento
+Aplicado en el mismo orden a ambas ciudades con Python y Polars; los resultados se guardan en Parquet.
+
+1. **Filtrado en cascada** con lectura perezosa y en streaming: negocios de la ciudad → sus reseñas → usuarios que aparecen en ellas.
+2. **Negocios:** eliminación de duplicados por `business_id` y separación de categorías en lista (solo las categorías tienen faltantes, y no se usan en el modelo).
+3. **Reseñas:** unificación de espacios, conversión de fechas, eliminación de duplicados por `review_id`, descarte de reseñas de menos de 15 caracteres y conservación solo de las escritas en inglés (`py3langid`).
+4. **Usuarios:** conversión de la fecha de registro y descarte de usuarios con menos de 3 reseñas históricas.
+5. **Sincronización de integridad:** sin registros huérfanos, claves duplicadas ni claves nulas.
+6. **Sentimiento:** puntaje compuesto de VADER (−1 a +1) y estrellas esperadas de `nlptown/bert-base-multilingual-uncased-sentiment`. Como el sentimiento está muy ligado a las estrellas, se usa el **residuo** frente al valor esperado según las estrellas, calculado solo con las 708,977 reseñas de Filadelfia anteriores al 1 de enero de 2019.
+7. **Control de fuga de información:** se excluyen los campos acumulados del perfil (votos, fans, calificación promedio, estatus elite, fecha de registro). Una prueba de invarianza confirma que alterar datos posteriores al corte no cambia ninguna variable.
+
+### 3.4 Variables (19 comunes)
+
+| Grupo | Variables |
+| :--- | :--- |
+| Cadencia y actividad | `n_resenas_obs`, `n_meses_obs`, `dias_activo_obs`, `recencia_dias_obs`, `intervalo_medio_resenas_dias_obs`, `cadencia_mensual_obs` |
+| Exploración e historial | `n_negocios_obs`, `ratio_negocios_unicos_obs`, `n_resenas_previas`, `antiguedad_primera_resena_dias`, `ratio_obs_vs_total` |
+| Calificación en estrellas | `stars_media_obs`, `stars_std_obs`, `stars_min_obs`, `stars_max_obs`, `stars_primera_obs`, `stars_ultima_obs`, `stars_delta_obs`, `pendiente_stars_obs` |
+| Solo M2 (12 VADER) | `vader_media_obs`, `vader_std_obs`, `vader_min_obs`, `vader_max_obs`, `vader_primera_obs`, `vader_ultima_obs`, `vader_delta_obs`, `vader_pendiente_obs`, `vader_residuo_medio_obs`, `vader_residuo_pendiente_obs`, `vader_residuo_ultimo_obs`, `vader_residuo_abs_medio_obs` |
+| Solo M3 (12 BERT) | Las mismas construcciones con prefijo `bert_` (p. ej. `bert_media_obs`, `bert_residuo_medio_obs`) sobre las estrellas esperadas por BERT |
+
+El diccionario completo de columnas (rol, tipo y descripción) está en `data/processed/modelo/metadata_features.json`.
+
+Todas se calculan a partir de `user_id`, `business_id`, `stars`, `date` y `text` de las reseñas.
+
+### 3.5 Modelos
+XGBoost (`binary:logistic`, método `hist`), hiperparámetros elegidos con búsqueda aleatoria de 100 combinaciones:
+
+| Modelo | Variables | Hiperparámetros |
+| :--- | :--- | :--- |
+| **M0** | Logística L2 (C = 1) con recencia y número de reseñas | Referencia lineal, variables estandarizadas |
+| **M1** | 19 comunes | 200 árboles, profundidad 4, tasa 0.03, submuestreo 0.7, columnas 1.0, peso mínimo de hoja 3, gamma 0.2, L2 1.0 |
+| **M2** | 19 + 12 VADER | Igual que M1 |
+| **M3** | 19 + 12 BERT | 200 árboles, profundidad 3, tasa 0.03, submuestreo 0.7, columnas 1.0, peso mínimo de hoja 10, gamma 2.0, L2 2.0 |
+
+El modelo final, **MODELO-100**, se reajustó con el 100% de las observaciones de entrenamiento.
+
+**Descartado respecto a la Fase 2:**
+* Pérdida cuantílica (Koenker y Hallock, 2001): no entrega probabilidades calibradas.
+* Variables de sesiones basadas en BG-NBD (Fader et al., 2005): ganancia de +0.00013 de ROC-AUC en validación cruzada, por debajo del umbral pre-fijado de +0.005.
+* Meta-modelo de apilamiento: sin mejora significativa y peor puntaje de Brier.
+* Recalibración isotónica: empeoró el Brier fuera de pliegue en 0.00057.
+
+### 3.6 Evaluación
+* **Validación cruzada** de 5 pliegues estratificada y agrupada por usuario (`StratifiedGroupKFold`, semilla 42): ningún usuario aparece a la vez en entrenamiento y validación.
+* **Métricas:** ROC-AUC (primaria), PR-AUC (precisión promedio) y Brier.
+* **Calibración:** regresión logística de Cox, calibración global y ECE en 10 deciles, con intervalos de Wilson.
+* **Contrastes:** bootstrap pareado por usuario con 2,000 réplicas; corrección de Holm en los dos contrastes primarios de sentimiento.
+* **Niveles de riesgo:** umbrales fijos **0.296023** y **0.519761** (percentiles 30 y 70 de las predicciones fuera de pliegue de Filadelfia).
+* **Tampa:** limpiada y puntuada con el mismo procedimiento, sin usar etiquetas; ningún parámetro de escalado, promedio de sentimiento ni umbral se calculó con ella. El modelo final se evaluó oficialmente sobre Tampa **una sola vez** bajo un protocolo pre-registrado ([preregistro_tampa_v2.json](preregistro_tampa_v2.json)).
+* **Prueba externa, pero no estrictamente ciega:** una fase exploratoria previa evaluó modelos monocorte preliminares en Tampa, y el diseño multicorte, la selección final de variables y los hiperparámetros se definieron después de esa fase (con datos de Filadelfia). También hubo consultas diagnósticas posteriores sin modificar ningún modelo.
+* **Solapamiento:** se excluyeron 10 usuarios elegibles en ambas ciudades en el corte de 2019; aun así, 9 de los 3,734 usuarios de Tampa aparecen en cortes anteriores del entrenamiento.
+* **Control con etiquetas permutadas:** ROC-AUC medio de 0.5061 en 20 repeticiones.
+
+---
+
+## 4. Resultados
+
+### 4.1 Métricas de los modelos (Tabla 2 del paper)
+
+| Modelo y conjunto | ROC-AUC | IC 95% ROC-AUC | PR-AUC | Brier | ECE |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| M0 logística, Filadelfia | 0.6916 | no calculado | 0.5644 | 0.2161 | no calculado |
+| **M1 multicorte, Filadelfia** | **0.7455** | 0.7168 a 0.7726 | 0.6445 | 0.1981 | 0.0276 |
+| M0 logística, Tampa | 0.7021 | no calculado | 0.5731 | 0.2137 | no calculado |
+| M1 monocorte previo, Tampa | 0.7295 | 0.7138 a 0.7452 | 0.6252 | 0.2046 | 0.0306 |
+| **M1 multicorte, Tampa** | **0.7355** | 0.7205 a 0.7513 | 0.6336 | 0.2021 | 0.0151 |
+| M2 con VADER, Tampa | 0.7353 | 0.7198 a 0.7512 | 0.6322 | 0.2021 | 0.0196 |
+| M3 con BERT, Tampa | 0.7366 | 0.7214 a 0.7525 | 0.6357 | 0.2017 | 0.0188 |
+
+Filadelfia: 1,170 usuarios de validación; Tampa: 3,734 usuarios. ECE con 10 deciles. La caída de M1 al cambiar de ciudad es de 0.0100. Sin los 9 usuarios compartidos con Filadelfia, el ROC-AUC de M1 en Tampa es 0.7351.
+
+### 4.2 Diferencias pareadas de ROC-AUC (Tabla 3 del paper)
+
+| Contraste | Diferencia | IC 95% | Valor p | Conjunto |
+| :--- | :---: | :---: | :---: | :--- |
+| M2 − M1, aporte de VADER | −0.0002 | −0.0025 a +0.0020 (Holm) | 0.8440 | Tampa |
+| M3 − M1, aporte de BERT | +0.0011 | −0.0014 a +0.0035 (Holm) | 0.3300 | Tampa |
+| Multicorte − monocorte con iguales hiperparámetros | +0.0063 | −0.0034 a +0.0162 | 0.1800 | Filadelfia |
+| Multicorte − monocorte con iguales hiperparámetros | +0.0052 | −0.0004 a +0.0108 | 0.0760 | Tampa |
+| Multicorte − monocorte previo | +0.0005 | −0.0087 a +0.0101 | 0.9040 | Filadelfia |
+| Multicorte − monocorte previo | +0.0060 | +0.0007 a +0.0115 | 0.0240 | Tampa |
+
+Bootstrap pareado por usuario con 2,000 réplicas. Los monocortes se entrenaron solo con las 4,621 filas del corte de 2019 y las mismas 19 variables; el "monocorte previo" usa los hiperparámetros de la fase exploratoria.
+
+### 4.3 Calibración de M1 en Tampa
+Sin recalibrar: pendiente **1.0257** (IC 95%: 0.9375–1.1265), intercepto −0.0663, calibración global −0.0712 y ECE de **1.51 pp**. La probabilidad media predicha fue 42.13% frente a una tasa observada de 40.68% (sobreestimación de 1.45 puntos). Los deciles siguen la diagonal; las mayores desviaciones están en el decil 5 (+4.17 pp) y el decil 9 (+3.07 pp).
+
+![Figura 1. Calibración por deciles de M1 en Tampa](figura1.png)
+
+*Figura 1. Calibración por deciles de M1 en Tampa, con intervalos de Wilson al 95% y N = 3,734.*
+
+### 4.4 Niveles de riesgo y priorización en Tampa
+
+| Nivel de riesgo | % de la cohorte | Tasa de fuga observada |
+| :--- | :---: | :---: |
+| Bajo (< 0.296023) | 26.89% | 14.64% |
+| Medio | 40.14% | 40.03% |
+| Alto (> 0.519761) | 32.97% | 62.71% (1.542 × tasa base) |
+
+![Figura 2. Tasa de fuga observada por nivel de riesgo de M1 en Tampa](figura2.png)
+
+*Figura 2. Tasa de fuga observada por nivel de riesgo de M1 en Tampa, con umbrales de 0.296023 y 0.519761 e intervalos de Wilson al 95%.*
+
+| Capacidad de intervención | Usuarios | Precisión | IC Wilson 95% | Sensibilidad | Lift |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Top 10% | 374 | **74.06%** | 69.39% a 78.25% | 18.24% | 1.821 |
+| Top 20% | 747 | **66.93%** | — | 32.92% | — |
+| Top 30% | 1,121 | **63.16%** | — | 46.61% | — |
+
+---
+
+## 5. Discusión y conclusiones
+
+* **Respuesta a la pregunta:** la actividad del usuario permite anticipar su abandono con una discriminación moderada (ROC-AUC 0.7355 en una ciudad no usada en el entrenamiento), pero la evolución del sentimiento de sus reseñas no mejora esa anticipación de forma detectable.
+* **Comparación con la literatura:** el resultado contrasta con De Caigny et al. (2020), Coussement y Van den Poel (2008) y Vo et al. (2021), donde el texto sí mejoró la predicción de churn. Una explicación posible, no contrastada aquí, es que en Yelp cada reseña ya trae una calificación en estrellas que resume su sentimiento.
+* **Transferencia entre ciudades:** un clasificador entrenado para distinguir Filadelfia de Tampa con las 19 variables alcanzó un ROC-AUC de 0.5746, lo que indica un desvío pequeño entre poblaciones, coherente con la caída de 0.0100 y con la calibración conservada.
+
+### Limitaciones
+* Tampa no es un conjunto virgen: se usó en una fase exploratoria previa y en consultas diagnósticas posteriores.
+* El modelo solo aplica a usuarios de actividad regular (3.05% de los usuarios limpios de Tampa).
+* La fuga es local: el 24.42% de los usuarios etiquetados como fuga en Tampa siguió publicando en otras ciudades durante la ventana de predicción.
+* BERT trunca los textos a 256 tokens; el 13.74% de una muestra de 5,000 reseñas de Tampa superó ese límite.
+* La probabilidad media sobreestima la tasa de Tampa en 1.45 puntos. Las bandas de 200 réplicas bootstrap (semiamplitud media de 3.72 puntos) miden estabilidad del modelo, no un intervalo para el desenlace de un usuario.
+* Solo se probaron un par de ciudades y un corte de prueba; el protocolo se fechó antes de la evaluación pero se versionó en git después de ella.
+* Elegir los hiperparámetros con todo el entrenamiento, en lugar de dentro de cada pliegue, infló el ROC-AUC fuera de pliegue en 0.0010.
+
+### Trabajo futuro y recomendaciones
+* Validar en otras ciudades y cortes posteriores, recalibrar por ciudad y probar representaciones del texto por aspectos o emociones, así como plataformas sin calificación en estrellas.
+* Dirigir las campañas de retención al 10% o 20% de usuarios con mayor probabilidad (precisión de 74.06% y 66.93%).
+* En plataformas con calificación en estrellas, omitir el cálculo de sentimiento en el modelo de producción: su costo no se traduce en mejor predicción.
+
+---
+
+## 6. Estructura del repositorio
 
 ```text
-├── data/                                    # Almacenamiento local de datos (ignorado en git)
-│   ├── raw/                                 # JSONs originales de Yelp
-│   └── processed/                           # Parquets procesados y artefactos
+├── data/                                    # Datos locales (ignorado en git)
+│   ├── yelp_academic_dataset_*.json         # JSON originales de Yelp (business, review, user)
+│   └── processed/                           # Parquet filtrados por ciudad
 │       ├── limpio/                          # Tablas depuradas y sincronizadas
-│       ├── sentimiento/                     # Reseñas con scoring VADER y BERT
-│       └── modelo/                          # Datasets finales de entrenamiento y prueba
-│           ├── dataset_entrenamiento_philadelphia.parquet
+│       ├── sentimiento/                     # Reseñas con puntajes VADER y BERT
+│       └── modelo/                          # Datasets de entrenamiento/prueba y resultados
+│           ├── dataset_entrenamiento_multicorte_philadelphia.parquet
 │           ├── dataset_prueba_tampa.parquet
-│           ├── modelos_entrenados/          # Modelos serializados (MODELO-100 M1, M2, M3)
+│           ├── modelos_entrenados/          # M0, M1, M2, M3 y MODELO-100 (modelo_100_m1/m2/m3.json)
 │           └── predicciones_bootstrap_validacion_200.parquet
-├── limpieza/                                # Filtrado, limpieza y consistencia relacional
-│   ├── config_limpieza.py                   # Parámetros y umbrales de limpieza
-│   ├── limpiar_negocios.py                  # Normalización de categorías e inclusión
-│   ├── limpiar_resenas.py                   # Filtrado por longitud e idioma (py3langid)
-│   ├── limpiar_usuarios.py                  # Filtrado por umbral de reseñas históricas
-│   ├── sincronizar_integridad.py            # Consistencia mutua entre usuarios y reseñas
-│   └── ejecutar_limpieza.py                 # Orquestador del módulo de limpieza
-├── sentimiento/                             # Extracción de sentimiento (NLP)
-│   ├── config_sentimiento.py                # Configuración de modelos y rutas
-│   ├── puntaje_vader.py                     # Extracción léxica de polaridad
-│   ├── puntaje_bert.py                      # Inferencia por batches con Transformer multilingüe
-│   └── calcular_sentimiento.py              # Orquestador de scoring de sentimiento
-├── modelo/                                  # Formulación, etiquetado e ingeniería de variables
-│   ├── __init__.py                          # Interfaz del paquete
-│   ├── config_modelo.py                     # Definición de ventanas y criterios temporales
-│   ├── etiquetar.py                         # Ventanas disjuntas, elegibilidad y partición
-│   ├── caracteristicas.py                   # Extracción parsimoniosa de variables sin leakage
+├── limpieza/                                # Limpieza y consistencia relacional
+│   ├── config_limpieza.py
+│   ├── limpiar_negocios.py
+│   ├── limpiar_resenas.py                   # Longitud mínima e idioma (py3langid)
+│   ├── limpiar_usuarios.py
+│   ├── sincronizar_integridad.py
+│   └── ejecutar_limpieza.py                 # Orquestador
+├── sentimiento/                             # Puntajes de sentimiento
+│   ├── config_sentimiento.py
+│   ├── puntaje_vader.py
+│   ├── puntaje_bert.py                      # nlptown/bert-base-multilingual-uncased-sentiment
+│   └── calcular_sentimiento.py              # Orquestador
+├── modelo/                                  # Etiquetado e ingeniería de variables
+│   ├── config_modelo.py                     # Ventanas y criterios temporales
+│   ├── etiquetar.py                         # Ventanas disjuntas, elegibilidad y etiqueta
+│   ├── caracteristicas.py                   # Variables sin fuga de información
 │   ├── generar_dataset.py                   # Construcción de tablas de modelado
-│   ├── test_etiquetar.py                    # Pruebas sintéticas de etiquetado
-│   └── test_caracteristicas.py              # Pruebas sintéticas de extracción de variables
-├── scripts/                                 # Registro inmutable de auditoría y ejecución (01 a 21)
-│   ├── 01_fase_a_ejecucion_base.py          # Auditoría inicial y reconciliación de deciles
-│   ├── ...                                  # Scripts de diagnóstico, calibración y evaluación
-│   ├── 09_fase_b_evaluacion_tampa.py        # Evaluación ciega pre-registrada en Tampa
-│   ├── 17_experimento_monocorte_vs_multicorte.py # Aislamiento del efecto multicorte
-│   └── 21_actualizar_anexo_y_pre_paper.py   # Actualización de pre-paper y trazabilidad
-├── documentos/                              # Documentos científicos y reportes de investigación
-│   ├── pre_paper.md                         # Borrador formal del paper científico
-│   ├── anexo_erratas_pre_paper.md           # Anexo técnico de trazabilidad y reconciliación
-│   ├── reporte_final.md                     # Reporte exhaustivo de la investigación
-│   ├── reporte_tampa.md                     # Evaluación completa en la ciudad de Tampa
-│   └── reporte_faseA2.md                    # Diagnóstico de calibración e incertidumbre
-├── preregistro_tampa_v2.json                # Protocolo inmutable pre-registrado para Tampa
-├── config.py                                # Configuración de extracción cruda inicial
-├── filter_business.py                       # Filtrado inicial de negocios desde JSON
-├── filter_reviews.py                        # Filtrado inicial de reseñas desde JSON
-├── filter_users.py                          # Filtrado inicial de usuarios desde JSON
-├── run_pipeline.py                          # Orquestador de extracción inicial
-├── requirements.txt                         # Dependencias completas del entorno
-└── README.md                                # Documentación principal del proyecto
+│   ├── test_etiquetar.py
+│   └── test_caracteristicas.py
+├── scripts/                                 # Experimentos y auditorías numerados (01 a 32)
+│   ├── 09_fase_b_evaluacion_tampa.py        # Evaluación pre-registrada en Tampa
+│   ├── 17_experimento_monocorte_vs_multicorte.py
+│   └── 22_... a 32_...                      # Auditorías de hashes, linaje, fuga y cifras del paper
+├── documentos/                              # Borradores, reportes y anexos
+│   ├── pre_paper.md
+│   ├── anexo_erratas_pre_paper.md
+│   ├── reporte_final.md
+│   ├── reporte_tampa.md
+│   └── reporte_faseA2.md
+├── figura1.png                              # Figura 1 del paper (calibración por deciles)
+├── figura2.png                              # Figura 2 del paper (niveles de riesgo)
+├── preregistro_tampa_v2.json                # Protocolo pre-registrado para Tampa
+├── config.py                                # Configuración de la extracción inicial
+├── filter_business.py / filter_reviews.py / filter_users.py
+├── run_pipeline.py                          # Orquestador de la extracción inicial
+└── requirements.txt
 ```
+
+El paper final (`GRUPO_2_FASE_3_Paper.docx`) y el cuaderno de análisis (`GRUPO_2_FASE_3_Analisis.ipynb`) se entregan en `Entrega_notebook/`, carpeta que no se versiona.
 
 ---
 
-## 6. Instalación y Reproducción Local
+## 7. Instalación y reproducción
 
-### 6.1 Requisitos del Sistema
+### Requisitos
 * Python 3.11 o superior.
-* 16 GB de RAM recomendados para el procesamiento streaming de los JSONs originales de Yelp.
+* 16 GB de RAM recomendados para procesar en streaming los JSON de Yelp.
 
-### 6.2 Configuración del Entorno Virtual
+### Entorno
 ```bash
-# Clonar el repositorio
 git clone <url-del-repositorio>
 cd "Proyecto Sistema de alertas para prediccion de fuga de clientes"
 
-# Crear y activar entorno virtual
 python -m venv .venv
-
-# En Windows:
+# Windows:
 .venv\Scripts\activate
-# En Linux / macOS:
+# Linux / macOS:
 source .venv/bin/activate
 
-# Instalar dependencias requeridas
 pip install -r requirements.txt
 ```
 
-### 6.3 Ejecución del Pipeline de Extracción y Modelado
+### Datos de entrada
+Descargar el Yelp Open Dataset y colocar estos tres archivos directamente en `data/` (rutas definidas en [config.py](config.py)):
+
+```text
+data/yelp_academic_dataset_business.json
+data/yelp_academic_dataset_review.json
+data/yelp_academic_dataset_user.json
+```
+
+### Pipeline
 ```bash
-# 1. Ingesta y filtrado inicial de JSONs a Parquet (Filadelfia y Tampa)
+# 1. Filtrado inicial de JSON a Parquet (Filadelfia y Tampa)
 python run_pipeline.py
 
-# 2. Limpieza de texto, filtro de idioma y consistencia relacional
+# 2. Limpieza, filtro de idioma y sincronización de integridad
 python limpieza/ejecutar_limpieza.py
 
-# 3. Extracción de scores de sentimiento (VADER y BERT)
+# 3. Puntajes de sentimiento (VADER y BERT)
 python sentimiento/calcular_sentimiento.py
 
-# 4. Generación de datasets de modelado con higiene temporal
+# 4. Datasets de modelado con control de fuga temporal
 python -m modelo.generar_dataset
 
-# 5. Ejecución de pruebas unitarias sintéticas
+# 5. Pruebas sintéticas
 python -m modelo.test_etiquetar
+python -m modelo.test_caracteristicas
+
+# 6. Evaluación pre-registrada en Tampa (M1, M2, M3, bootstrap y niveles de riesgo)
+python scripts/09_fase_b_evaluacion_tampa.py
+```
+
+* El modelo BERT se puede cambiar con la variable de entorno `MODELO_BERT`; la longitud máxima de tokens (256) está en [sentimiento/config_sentimiento.py](sentimiento/config_sentimiento.py).
+* **Ruta absoluta en scripts:** los scripts `01` a `07`, `09`, `29` y `30` de [scripts/](scripts/) fijan `RAIZ` a la ruta local del proyecto (`c:/Proyectos personales/...`). Si se clona en otra ubicación, hay que ajustar esa línea antes de ejecutarlos.
+
+### Uso del modelo como alerta
+`MODELO-100` M1 se guarda en formato nativo de XGBoost sin nombres de variables, así que las columnas deben entrar **en este orden exacto** (el mismo de `scripts/09_fase_b_evaluacion_tampa.py`):
+
+```python
+import polars as pl
+import xgboost as xgb
+
+COLS_M1 = [
+    "n_resenas_obs", "n_meses_obs", "n_negocios_obs",
+    "stars_media_obs", "stars_std_obs", "stars_min_obs", "stars_max_obs",
+    "stars_primera_obs", "stars_ultima_obs", "pendiente_stars_obs",
+    "stars_delta_obs", "dias_activo_obs", "recencia_dias_obs",
+    "n_resenas_previas", "antiguedad_primera_resena_dias",
+    "intervalo_medio_resenas_dias_obs", "cadencia_mensual_obs",
+    "ratio_negocios_unicos_obs", "ratio_obs_vs_total",
+]
+
+modelo = xgb.XGBClassifier()
+modelo.load_model("data/processed/modelo/modelos_entrenados/modelo_100_m1.json")
+
+df = pl.read_parquet("data/processed/modelo/dataset_prueba_tampa.parquet")
+prob = modelo.predict_proba(df.select(COLS_M1).to_numpy())[:, 1]
+
+# Umbrales congelados (percentiles 30 y 70 de las predicciones OOF de Filadelfia)
+nivel = ["bajo" if p < 0.296023 else "alto" if p > 0.519761 else "medio" for p in prob]
 ```
 
 ---
 
-## 7. Publicaciones y Reportes Asociados
+## 8. Documentos asociados
 
-* **Paper Científico (Borrador consolidado):** [documentos/pre_paper.md](file:///c:/Proyectos%20personales/Proyecto%20Sistema%20de%20alertas%20para%20prediccion%20de%20fuga%20de%20clientes/documentos/pre_paper.md) (también accesible en la raíz como [pre_paper.md](file:///c:/Proyectos%20personales/Proyecto%20Sistema%20de%20alertas%20para%20prediccion%20de%20fuga%20de%20clientes/pre_paper.md)).
-* **Anexo Técnico de Erratas y Reconciliación:** [documentos/anexo_erratas_pre_paper.md](file:///c:/Proyectos%20personales/Proyecto%20Sistema%20de%20alertas%20para%20prediccion%20de%20fuga%20de%20clientes/documentos/anexo_erratas_pre_paper.md).
-* **Protocolo de Pre-registro Inmutable:** [preregistro_tampa_v2.json](file:///c:/Proyectos%20personales/Proyecto%20Sistema%20de%20alertas%20para%20prediccion%20de%20fuga%20de%20clientes/preregistro_tampa_v2.json) (SHA-256: `8a5398a4da5be95781a7b48325a7a72661005ca773eb97738f65ff17b2b0e2e6`).
-* **Reporte Final Exhaustivo:** [documentos/reporte_final.md](file:///c:/Proyectos%20personales/Proyecto%20Sistema%20de%20alertas%20para%20prediccion%20de%20fuga%20de%20clientes/documentos/reporte_final.md).
+* Borrador del paper: [documentos/pre_paper.md](documentos/pre_paper.md)
+* Anexo de erratas y reconciliación: [documentos/anexo_erratas_pre_paper.md](documentos/anexo_erratas_pre_paper.md)
+* Protocolo pre-registrado: [preregistro_tampa_v2.json](preregistro_tampa_v2.json) (SHA-256: `8a5398a4b228744478de5e051c90a7422b58c9e18a258cc6af7302afcdd5e2e6`)
+* Reporte final: [documentos/reporte_final.md](documentos/reporte_final.md)
+* Reporte de Tampa: [documentos/reporte_tampa.md](documentos/reporte_tampa.md)
 
 ---
 
-## 8. Licencia y Uso Académico
+## 9. Licencia y uso académico
 
-Este proyecto ha sido desarrollado exclusivamente con propósitos de investigación académica y aplicada en minería de datos y analítica predictiva. Todos los derechos reservados por los autores.
+Proyecto desarrollado con fines de investigación académica en el curso de Analítica y Data Mining. Todos los derechos reservados por los autores. El uso del Yelp Open Dataset está sujeto a sus términos de licencia.

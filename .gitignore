@@ -1,4 +1,4 @@
-# Datos, no se versionan por tamano y por licencia del dataset
+# Datos, no se versionan por tamaño y por licencia del dataset
 data/
 
 # Entornos virtuales
@@ -45,3 +45,4 @@ Thumbs.db
 docs_recursos/
 Entrega_notebook/
 referencias.md
+documentos/auditoria_forense/
