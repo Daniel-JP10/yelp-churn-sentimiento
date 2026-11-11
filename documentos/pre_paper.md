@@ -2,9 +2,22 @@
 ## Evidencia Empírica sobre el Modelado Multicorte, la Neutralidad del Sentimiento Textual y la Transferencia Geográfica de Calibración
 
 **Autores:**  
-Daniel Andrés Jiménez Povea (`dpovea@utb.edu.co`)  
-Josué Morelo Castro (`Jomorelo@utb.edu.co`)  
-*Grupo 2 — Analítica y Minería de Datos — Universidad Tecnológica de Bolívar (2026)*
+Daniel Andrés Jiménez Povea  
+Josué Morelo Castro
+
+> **Nota: borrador preliminar, superado por el paper final (Fase 3).**
+> Este documento es el borrador previo al paper *"Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa"* (`GRUPO_2_FASE_3_Paper.docx`). Se conserva sin cambios en el cuerpo como registro histórico. Donde difiera, prevalecen el paper final y el [README](../README.md). Diferencias principales:
+>
+> | Afirmación en este borrador | Versión del paper final |
+> | :--- | :--- |
+> | Evaluación "ciega" en Tampa | Prueba externa pre-registrada, **pero no estrictamente ciega**: una fase exploratoria previa evaluó modelos monocorte en Tampa, y el diseño multicorte, la selección de variables y los hiperparámetros se definieron después de esa fase (con datos de Filadelfia). Además, 9 de los 3,734 usuarios de Tampa aparecen en cortes anteriores del entrenamiento. |
+> | $\Delta \text{ROC-AUC} \in [-0.0025, +0.0035]$ como rango de efectos del sentimiento | Son dos contrastes separados: M2 − M1 (VADER) = −0.0002, IC Holm [−0.0025, +0.0020], p = 0.8440; M3 − M1 (BERT) = +0.0011, IC Holm [−0.0014, +0.0035], p = 0.3300. |
+> | Ganancia multicorte "consistente" de +0.0063 (validación) y +0.0060 (prueba externa) | Con iguales hiperparámetros: +0.0063 en Filadelfia (p = 0.1800) y **+0.0052** en Tampa (p = 0.0760), sin distinguirse de cero. El +0.0060 en Tampa (p = 0.0240) es frente al monocorte previo, con los hiperparámetros de la fase exploratoria. |
+> | ECE de M1 multicorte en validación Filadelfia = 0.0210 | 0.0276 (10 deciles) |
+> | ECE de M1 monocorte previo en Tampa = 0.0195 | 0.0306 (10 deciles, con las columnas alineadas según `m1_xgboost_base_columnas.json`) |
+> | "Bonferroni-Holm" | Corrección de Holm |
+>
+> Las cifras de M1, M2 y M3 en Tampa (ROC-AUC 0.7355, 0.7353 y 0.7366; ECE 0.0151, 0.0196 y 0.0188), la calibración (pendiente 1.0257, CITL −0.0712) y la priorización (Top 10%: 74.06%, lift 1.821) coinciden con el paper final.
 
 ---
 

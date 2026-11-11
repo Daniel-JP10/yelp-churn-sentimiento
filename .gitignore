@@ -46,3 +46,8 @@ docs_recursos/
 Entrega_notebook/
 referencias.md
 documentos/auditoria_forense/
+
+# Copias en la raíz idénticas a las de documentos/ (la versión de referencia está en documentos/)
+/pre_paper.md
+/anexo_erratas_pre_paper.md
+/reporte_tampa.md

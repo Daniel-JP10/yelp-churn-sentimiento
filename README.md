@@ -352,4 +352,4 @@ nivel = ["bajo" if p < 0.296023 else "alto" if p > 0.519761 else "medio" for p i
 
 ## 9. Licencia y uso académico
 
-Proyecto desarrollado con fines de investigación académica en el curso de Analítica y Data Mining. Todos los derechos reservados por los autores. El uso del Yelp Open Dataset está sujeto a sus términos de licencia.
+Proyecto desarrollado con fines de investigación académica. Todos los derechos reservados por los autores. El uso del Yelp Open Dataset está sujeto a sus términos de licencia.
