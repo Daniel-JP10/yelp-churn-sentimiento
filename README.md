@@ -265,8 +265,8 @@ El paper final (`GRUPO_2_FASE_3_Paper.docx`) y el cuaderno de análisis (`GRUPO_
 
 ### Entorno
 ```bash
-git clone <url-del-repositorio>
-cd "Proyecto Sistema de alertas para prediccion de fuga de clientes"
+git clone https://github.com/Daniel-JP10/yelp-churn-sentimiento.git
+cd yelp-churn-sentimiento
 
 python -m venv .venv
 # Windows:
@@ -353,3 +353,33 @@ nivel = ["bajo" if p < 0.296023 else "alto" if p > 0.519761 else "medio" for p i
 ## 9. Licencia y uso académico
 
 Proyecto desarrollado con fines de investigación académica. Todos los derechos reservados por los autores. El uso del Yelp Open Dataset está sujeto a sus términos de licencia.
+
+---
+
+## 10. Declaración de uso de inteligencia artificial
+
+En este proyecto se usaron herramientas de inteligencia artificial únicamente como guía y apoyo en la escritura del código: Gemini (Google), a través del entorno Antigravity, y Claude (Anthropic), a través de Claude Code. Por eso algunos scripts conservan rutas locales de esas herramientas (por ejemplo, `.gemini/antigravity-ide/...`), que corresponden a archivos de trabajo temporales y no son necesarias para reproducir los resultados. El diseño de la investigación, las decisiones metodológicas, la verificación del código y de las cifras, la interpretación de los resultados y la redacción del paper son responsabilidad de los autores.
+
+---
+
+## 11. Cómo citar
+
+Si usas este trabajo, cítalo así:
+
+**APA 7:**
+
+> Jiménez Povea, D. A., y Morelo Castro, J. (2026). *Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa* [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.24664006
+
+**BibTeX:**
+
+```bibtex
+@misc{jimenezpovea2026abandono,
+  author    = {Jiménez Povea, Daniel Andrés and Morelo Castro, Josué},
+  title     = {Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa},
+  year      = {2026},
+  publisher = {Zenodo},
+  note      = {Preprint},
+  doi       = {10.5281/zenodo.24664006},
+  url       = {https://doi.org/10.5281/zenodo.24664006}
+}
+```
