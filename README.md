@@ -352,7 +352,9 @@ nivel = ["bajo" if p < 0.296023 else "alto" if p > 0.519761 else "medio" for p i
 
 ## 9. Licencia y uso académico
 
-Proyecto desarrollado con fines de investigación académica. Todos los derechos reservados por los autores. El uso del Yelp Open Dataset está sujeto a sus términos de licencia.
+Proyecto desarrollado con fines de investigación académica. El preprint publicado en Zenodo y el contenido de este repositorio se distribuyen bajo la licencia [Creative Commons Atribución 4.0 Internacional (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/deed.es): se permite copiar, redistribuir y adaptar el material para cualquier fin, siempre que se cite a los autores (ver la sección 11). Copyright (C) 2026 Daniel Andrés Jiménez Povea y Josué Morelo Castro.
+
+El Yelp Open Dataset no se incluye en este repositorio y su uso está sujeto a los términos de licencia de Yelp Inc.
 
 ---
 
