@@ -27,6 +27,7 @@ En Yelp no existe una cancelación explícita: el usuario simplemente deja de es
 3. **La ventaja del multicorte es pequeña.** Frente a un monocorte con los mismos hiperparámetros, el multicorte ganó +0.0063 en Filadelfia y +0.0052 en Tampa, sin distinguirse de cero.
 4. **La calibración se conserva sin recalibrar.** En Tampa: pendiente 1.0257 (IC 95%: 0.9375–1.1265), calibración global −0.0712 y ECE de **1.51 puntos porcentuales**.
 5. **Priorización útil.** El 10% de usuarios de mayor riesgo tuvo una tasa de fuga de **74.06%**, frente a 40.68% en toda la cohorte (lift 1.821).
+6. **La interpretación del modelo lo confirma.** Según SHAP, las variables de cadencia y actividad reúnen el **64.56%** de la contribución de M1 en Tampa y las de calificación en estrellas solo el **6.52%** (Figura 3).
 
 ---
 
@@ -133,7 +134,7 @@ El modelo final, **MODELO-100**, se reajustó con el 100% de las observaciones d
 | M0 logística, Filadelfia | 0.6916 | no calculado | 0.5644 | 0.2161 | no calculado |
 | **M1 multicorte, Filadelfia** | **0.7455** | 0.7168 a 0.7726 | 0.6445 | 0.1981 | 0.0276 |
 | M0 logística, Tampa | 0.7021 | no calculado | 0.5731 | 0.2137 | no calculado |
-| M1 monocorte previo, Tampa | 0.7295 | 0.7138 a 0.7452 | 0.6252 | 0.2046 | 0.0306 |
+| M1 monocorte exploratorio, Tampa | 0.7295 | 0.7138 a 0.7452 | 0.6252 | 0.2046 | 0.0306 |
 | **M1 multicorte, Tampa** | **0.7355** | 0.7205 a 0.7513 | 0.6336 | 0.2021 | 0.0151 |
 | M2 con VADER, Tampa | 0.7353 | 0.7198 a 0.7512 | 0.6322 | 0.2021 | 0.0196 |
 | M3 con BERT, Tampa | 0.7366 | 0.7214 a 0.7525 | 0.6357 | 0.2017 | 0.0188 |
@@ -148,10 +149,10 @@ Filadelfia: 1,170 usuarios de validación; Tampa: 3,734 usuarios. ECE con 10 dec
 | M3 − M1, aporte de BERT | +0.0011 | −0.0014 a +0.0035 (Holm) | 0.3300 | Tampa |
 | Multicorte − monocorte con iguales hiperparámetros | +0.0063 | −0.0034 a +0.0162 | 0.1800 | Filadelfia |
 | Multicorte − monocorte con iguales hiperparámetros | +0.0052 | −0.0004 a +0.0108 | 0.0760 | Tampa |
-| Multicorte − monocorte previo | +0.0005 | −0.0087 a +0.0101 | 0.9040 | Filadelfia |
-| Multicorte − monocorte previo | +0.0060 | +0.0007 a +0.0115 | 0.0240 | Tampa |
+| Multicorte − monocorte exploratorio | +0.0005 | −0.0087 a +0.0101 | 0.9040 | Filadelfia |
+| Multicorte − monocorte exploratorio | +0.0060 | +0.0007 a +0.0115 | 0.0240 | Tampa |
 
-Bootstrap pareado por usuario con 2,000 réplicas. Los monocortes se entrenaron solo con las 4,621 filas del corte de 2019 y las mismas 19 variables; el "monocorte previo" usa los hiperparámetros de la fase exploratoria.
+Bootstrap pareado por usuario con 2,000 réplicas. Los monocortes se entrenaron solo con las 4,621 filas del corte de 2019 y las mismas 19 variables; el "monocorte exploratorio" usa los hiperparámetros de la fase exploratoria. En los contrastes de sentimiento, el intervalo ajustado por Holm es al 97.5% para M3 y al 95% para M2; los valores p no están ajustados.
 
 ### 4.3 Calibración de M1 en Tampa
 Sin recalibrar: pendiente **1.0257** (IC 95%: 0.9375–1.1265), intercepto −0.0663, calibración global −0.0712 y ECE de **1.51 pp**. La probabilidad media predicha fue 42.13% frente a una tasa observada de 40.68% (sobreestimación de 1.45 puntos). Los deciles siguen la diagonal; las mayores desviaciones están en el decil 5 (+4.17 pp) y el decil 9 (+3.07 pp).
@@ -177,6 +178,18 @@ Sin recalibrar: pendiente **1.0257** (IC 95%: 0.9375–1.1265), intercepto −0.
 | Top 10% | 374 | **74.06%** | 69.39% a 78.25% | 18.24% | 1.821 |
 | Top 20% | 747 | **66.93%** | — | 32.92% | — |
 | Top 30% | 1,121 | **63.16%** | — | 46.61% | — |
+
+### 4.5 Interpretación del modelo (SHAP)
+Valores SHAP de MODELO-100 M1 calculados con TreeSHAP (Lundberg et al., 2020), incorporado en XGBoost. Es un análisis diagnóstico posterior a la evaluación oficial y no modifica ningún modelo ([scripts/33_shap_m1.py](scripts/33_shap_m1.py), resultados en [resultados_shap_m1.json](resultados_shap_m1.json)).
+
+* Los meses con reseñas (`n_meses_obs`, 27.66%) y la recencia (`recencia_dias_obs`, 27.53%) concentran el 55.19% de la contribución en Tampa.
+* Por grupos: cadencia y actividad 64.56%, exploración e historial 28.92% y calificación en estrellas 6.52%.
+* En la validación de Filadelfia el orden de las 19 variables es idéntico (grupos: 63.78%, 30.05% y 6.17%).
+* Como algunas variables de actividad están correlacionadas, el reparto entre ellas es aproximado; conviene leer la suma por grupo. SHAP describe el funcionamiento del modelo, no efectos causales.
+
+![Figura 3. Contribución media absoluta SHAP de cada variable de M1 en Tampa](figura3.png)
+
+*Figura 3. Contribución media absoluta SHAP de cada variable de M1 en Tampa, como porcentaje del total, con N = 3,734; los tonos indican el grupo de variables.*
 
 ---
 
@@ -234,10 +247,11 @@ Sin recalibrar: pendiente **1.0257** (IC 95%: 0.9375–1.1265), intercepto −0.
 │   ├── generar_dataset.py                   # Construcción de tablas de modelado
 │   ├── test_etiquetar.py
 │   └── test_caracteristicas.py
-├── scripts/                                 # Experimentos y auditorías numerados (01 a 32)
+├── scripts/                                 # Experimentos y auditorías numerados (01 a 33)
 │   ├── 09_fase_b_evaluacion_tampa.py        # Evaluación pre-registrada en Tampa
 │   ├── 17_experimento_monocorte_vs_multicorte.py
-│   └── 22_... a 32_...                      # Auditorías de hashes, linaje, fuga y cifras del paper
+│   ├── 22_... a 32_...                      # Auditorías de hashes, linaje, fuga y cifras del paper
+│   └── 33_shap_m1.py                        # Interpretación SHAP de M1 (Figura 3)
 ├── documentos/                              # Borradores, reportes y anexos
 │   ├── pre_paper.md
 │   ├── anexo_erratas_pre_paper.md
@@ -246,6 +260,8 @@ Sin recalibrar: pendiente **1.0257** (IC 95%: 0.9375–1.1265), intercepto −0.
 │   └── reporte_faseA2.md
 ├── figura1.png                              # Figura 1 del paper (calibración por deciles)
 ├── figura2.png                              # Figura 2 del paper (niveles de riesgo)
+├── figura3.png                              # Figura 3 del paper (importancia SHAP)
+├── resultados_shap_m1.json                  # Valores SHAP de M1 en Tampa y en la validación de Filadelfia
 ├── preregistro_tampa_v2.json                # Protocolo pre-registrado para Tampa
 ├── config.py                                # Configuración de la extracción inicial
 ├── filter_business.py / filter_reviews.py / filter_users.py
@@ -306,6 +322,9 @@ python -m modelo.test_caracteristicas
 
 # 6. Evaluación pre-registrada en Tampa (M1, M2, M3, bootstrap y niveles de riesgo)
 python scripts/09_fase_b_evaluacion_tampa.py
+
+# 7. Interpretación SHAP de M1 (Figura 3 y resultados_shap_m1.json)
+python scripts/33_shap_m1.py
 ```
 
 * El modelo BERT se puede cambiar con la variable de entorno `MODELO_BERT`; la longitud máxima de tokens (256) está en [sentimiento/config_sentimiento.py](sentimiento/config_sentimiento.py).
@@ -342,6 +361,8 @@ nivel = ["bajo" if p < 0.296023 else "alto" if p > 0.519761 else "medio" for p i
 
 ## 8. Documentos asociados
 
+Los documentos de [documentos/](documentos/) son de soporte: borradores, reportes intermedios y anexos que registran el proceso de la investigación. La versión de referencia es el paper publicado en Zenodo (sección 11); ante cualquier diferencia de cifras o redacción, prevalece el paper.
+
 * Borrador del paper: [documentos/pre_paper.md](documentos/pre_paper.md)
 * Anexo de erratas y reconciliación: [documentos/anexo_erratas_pre_paper.md](documentos/anexo_erratas_pre_paper.md)
 * Protocolo pre-registrado: [preregistro_tampa_v2.json](preregistro_tampa_v2.json) (SHA-256: `8a5398a4b228744478de5e051c90a7422b58c9e18a258cc6af7302afcdd5e2e6`)
@@ -370,7 +391,7 @@ Si usas este trabajo, cítalo así:
 
 **APA 7:**
 
-> Jiménez Povea, D. A., y Morelo Castro, J. (2026). *Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa* [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.24664006
+> Jiménez Povea, D. A., y Morelo Castro, J. (2026). *Predicción del abandono de usuarios de Yelp mediante XGBoost y sentimiento en Filadelfia y Tampa* [Preprint]. Zenodo. https://doi.org/10.5281/zenodo.24734854
 
 **BibTeX:**
 
@@ -381,7 +402,7 @@ Si usas este trabajo, cítalo así:
   year      = {2026},
   publisher = {Zenodo},
   note      = {Preprint},
-  doi       = {10.5281/zenodo.24664006},
-  url       = {https://doi.org/10.5281/zenodo.24664006}
+  doi       = {10.5281/zenodo.24734854},
+  url       = {https://doi.org/10.5281/zenodo.24734854}
 }
 ```

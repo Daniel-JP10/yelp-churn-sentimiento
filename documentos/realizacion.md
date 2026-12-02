@@ -80,7 +80,7 @@ El plan de trabajo original contemplaba una agenda de 9 hitos secuenciales para 
   * ROC-AUC: **0.7455** (IC 95%: [0.7168, 0.7726]).
   * PR-AUC: **0.6445**.
   * Brier Score: **0.1981**.
-  * ECE (10 deciles): **0.0210** (2.10 pp).
+  * ECE (10 deciles): **0.0276** (2.76 pp).
 * **Experimento controlado multicorte vs monocorte:** El modelo multicorte (23,306 filas) superó al monocorte análogo (4,621 filas) en **+0.0063 de ROC-AUC** ($p = 0.1800$), con **+0.0127 de PR-AUC** y reducción de **-0.0028 en Brier Score**, demostrando que el diseño multicorte estabiliza la estimación sin alterar artificialmente la frontera de clases.
 
 ### Hito 8: Evaluación de Generalización en Tampa (Prueba Externa Ciega)
@@ -133,9 +133,9 @@ graph TD
 | Entorno / Cohorte | Modelo Evaluado | Espacio de Variables | N | ROC-AUC | IC 95% ROC-AUC | PR-AUC | Brier Score | ECE (10 Deciles) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Validación Filadelfia**<br>*(Corte 2019-01-01)* | **Baseline Monocorte** | 19 Comunes (4,621 train) | 1,170 | **0.7393** | [0.7109, 0.7671] | **0.6318** | **0.2010** | — |
-| | **`MODELO-100` M1 (Oficial)** | 19 Comunes (23,306 train) | 1,170 | **0.7455** | [0.7168, 0.7726] | **0.6445** | **0.1981** | **0.0210** |
+| | **`MODELO-100` M1 (Oficial)** | 19 Comunes (23,306 train) | 1,170 | **0.7455** | [0.7168, 0.7726] | **0.6445** | **0.1981** | **0.0276** |
 | | *Ganancia Multicorte Val.* | — | — | *+0.0063* | *[-0.0034, +0.0162]* | *+0.0127* | *-0.0028* | — |
-| **Prueba Externa Tampa**<br>*(Corte 2019-01-01)* | **M1 Previo (Monocorte alin.)** | 19 Comunes (monocorte base) | 3,734 | **0.7295** | [0.7138, 0.7452] | **0.6252** | **0.2046** | **0.0195** |
+| **Prueba Externa Tampa**<br>*(Corte 2019-01-01)* | **M1 Previo (Monocorte alin.)** | 19 Comunes (monocorte base) | 3,734 | **0.7295** | [0.7138, 0.7452] | **0.6252** | **0.2046** | **0.0306** |
 | | **`MODELO-100` M1 (Primaria E10a)**| 19 Comunes (multicorte) | 3,734 | **0.7355** | [0.7205, 0.7513] | **0.6336** | **0.2021** | **0.0151** |
 | | **`MODELO-100` M2** | 19 Comunes + 12 VADER | 3,734 | **0.7353** | [0.7198, 0.7512] | **0.6322** | **0.2021** | **0.0196** |
 | | **`MODELO-100` M3** | 19 Comunes + 12 BERT | 3,734 | **0.7366** | [0.7214, 0.7525] | **0.6357** | **0.2017** | **0.0188** |

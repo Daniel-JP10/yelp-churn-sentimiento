@@ -81,8 +81,8 @@ Se analizó de forma rigurosa la conveniencia de aplicar Isotonic Regression sob
 2. **Evaluación anidada pliegue a pliegue:** Al evaluar la calibración isotónica mediante validación cruzada anidada pliegue a pliegue (donde el calibrador no ve el pliegue de prueba), la regresión isotónica **empeoró el Brier Score OOF en -0.00057** (IC 95%: [-0.00074, -0.00039]), pasando de 0.19979 a 0.20036.
 3. **Colapso de valores únicos y empates masivos:** La regresión isotónica colapsó las probabilidades continuas de entrenamiento de 23,259 valores únicos a tan solo 360 valores únicos en entrenamiento, y produjo **1,100 empates** sobre los 1,170 usuarios de validación. Dicho escalonamiento perjudica los cortes basados en ranking relativo (top-k%) y puede colapsar a ancho cero las bandas de incertidumbre.
 4. **Comparación empírica en el conjunto de validación independiente (Filadelfia corte 2019):**
-   - **M1 Crudo:** Brier Score = **0.1981** | ECE (10 deciles) = **0.0210** (2.10 pp).
-   - **M1 Isotónico:** Brier Score = **0.1987** | ECE (10 deciles) = **0.0264** (2.64 pp).
+   - **M1 Crudo:** Brier Score = **0.1981** | ECE (10 deciles) = **0.0276** (2.76 pp).
+   - **M1 Isotónico:** Brier Score = **0.1982** | ECE (10 deciles) = **0.0241** (2.41 pp).
 5. **Decisión formal congelada en pre-registro v2:** El pipeline oficial de producción y la evaluación externa en Tampa utilizan exclusivamente la **probabilidad CRUDA de `MODELO-100`** para las tres familias (M1, M2 y M3). El calibrador isotónico quedó archivado como modelo suplementario no utilizado.
 
 ---

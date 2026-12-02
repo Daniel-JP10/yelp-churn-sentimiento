@@ -46,7 +46,7 @@ Ordenada por la probabilidad continua cruda predicha de `MODELO-100` M1:
   - **ROC-AUC:** **0.7295** (IC 95%: [0.7138, 0.7452]) — *idéntico a la fase exploratoria*.
   - **PR-AUC:** **0.6252** (IC 95%: [0.6053, 0.6457]).
   - **Brier Score:** **0.2046** (IC 95%: [0.1989, 0.2104]).
-  - **ECE (10 deciles):** **0.0195** (1.95 pp).
+  - **ECE (10 deciles):** **0.0306** (3.06 pp).
   - La aparente brecha de +0.0842 era en realidad un artefacto puramente posicional.
 
 ### 2.2 Cuantificación Real del Beneficio Multicorte vs Monocorte
@@ -138,9 +138,9 @@ A lo largo de la agenda experimental se reportaron tres valores de ROC-AUC para 
 | Entorno / Partición | Modelo / Configuración | Espacio de Variables | N | ROC-AUC (IC 95%) | PR-AUC | Brier Score | ECE (10 Deciles) |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | **Validación Filadelfia**<br>*(Corte 2019-01-01)* | **Baseline Monocorte** | 19 Comunes (4,621 train) | 1,170 | 0.7393 [0.7109, 0.7671] | 0.6318 | 0.2010 | — |
-| | **`MODELO-100` M1 (Oficial)**| 19 Comunes (23,306 train) | 1,170 | **0.7455** [0.7168, 0.7726] | **0.6445** | **0.1981** | **0.0210** |
+| | **`MODELO-100` M1 (Oficial)**| 19 Comunes (23,306 train) | 1,170 | **0.7455** [0.7168, 0.7726] | **0.6445** | **0.1981** | **0.0276** |
 | | *Diferencia Multicorte* | — | — | *+0.0063* [-0.0034, +0.0162] | *+0.0127* | *-0.0028* | — |
-| **Prueba Externa Tampa**<br>*(Corte 2019-01-01)* | **M1 Previo (Monocorte)** | 19 Comunes (monocorte base) | 3,734 | 0.7295 [0.7138, 0.7452] | 0.6252 | 0.2046 | 0.0195 |
+| **Prueba Externa Tampa**<br>*(Corte 2019-01-01)* | **M1 Previo (Monocorte)** | 19 Comunes (monocorte base) | 3,734 | 0.7295 [0.7138, 0.7452] | 0.6252 | 0.2046 | 0.0306 |
 | | **`MODELO-100` M1 (Primario)** | 19 Comunes (multicorte) | 3,734 | **0.7355** [0.7205, 0.7513] | **0.6336** | **0.2021** | **0.0151** |
 | | **`MODELO-100` M2** | 19 Comunes + 12 VADER | 3,734 | 0.7353 [0.7198, 0.7512] | 0.6322 | 0.2021 | 0.0196 |
 | | **`MODELO-100` M3** | 19 Comunes + 12 BERT | 3,734 | 0.7366 [0.7214, 0.7525] | 0.6357 | 0.2017 | 0.0188 |

@@ -1,0 +1,254 @@
+{
+  "tampa": {
+    "n": 3734,
+    "roc_auc": 0.7355,
+    "ranking": [
+      {
+        "variable": "n_meses_obs",
+        "shap_abs_medio": 0.3948,
+        "pct": 27.66,
+        "spearman_valor_vs_shap": -0.96
+      },
+      {
+        "variable": "recencia_dias_obs",
+        "shap_abs_medio": 0.393,
+        "pct": 27.53,
+        "spearman_valor_vs_shap": 0.98
+      },
+      {
+        "variable": "n_resenas_previas",
+        "shap_abs_medio": 0.1719,
+        "pct": 12.04,
+        "spearman_valor_vs_shap": -0.93
+      },
+      {
+        "variable": "antiguedad_primera_resena_dias",
+        "shap_abs_medio": 0.0905,
+        "pct": 6.34,
+        "spearman_valor_vs_shap": -0.68
+      },
+      {
+        "variable": "n_negocios_obs",
+        "shap_abs_medio": 0.0747,
+        "pct": 5.24,
+        "spearman_valor_vs_shap": -0.91
+      },
+      {
+        "variable": "ratio_obs_vs_total",
+        "shap_abs_medio": 0.0603,
+        "pct": 4.23,
+        "spearman_valor_vs_shap": 0.93
+      },
+      {
+        "variable": "intervalo_medio_resenas_dias_obs",
+        "shap_abs_medio": 0.0548,
+        "pct": 3.84,
+        "spearman_valor_vs_shap": 0.56
+      },
+      {
+        "variable": "dias_activo_obs",
+        "shap_abs_medio": 0.0457,
+        "pct": 3.2,
+        "spearman_valor_vs_shap": -0.02
+      },
+      {
+        "variable": "stars_std_obs",
+        "shap_abs_medio": 0.0315,
+        "pct": 2.21,
+        "spearman_valor_vs_shap": -0.57
+      },
+      {
+        "variable": "n_resenas_obs",
+        "shap_abs_medio": 0.0248,
+        "pct": 1.74,
+        "spearman_valor_vs_shap": -0.82
+      },
+      {
+        "variable": "pendiente_stars_obs",
+        "shap_abs_medio": 0.0238,
+        "pct": 1.66,
+        "spearman_valor_vs_shap": 0.84
+      },
+      {
+        "variable": "stars_media_obs",
+        "shap_abs_medio": 0.0201,
+        "pct": 1.41,
+        "spearman_valor_vs_shap": 0.65
+      },
+      {
+        "variable": "ratio_negocios_unicos_obs",
+        "shap_abs_medio": 0.0153,
+        "pct": 1.07,
+        "spearman_valor_vs_shap": -0.57
+      },
+      {
+        "variable": "cadencia_mensual_obs",
+        "shap_abs_medio": 0.0085,
+        "pct": 0.6,
+        "spearman_valor_vs_shap": -0.29
+      },
+      {
+        "variable": "stars_ultima_obs",
+        "shap_abs_medio": 0.0084,
+        "pct": 0.59,
+        "spearman_valor_vs_shap": -0.43
+      },
+      {
+        "variable": "stars_min_obs",
+        "shap_abs_medio": 0.0037,
+        "pct": 0.26,
+        "spearman_valor_vs_shap": 0.83
+      },
+      {
+        "variable": "stars_delta_obs",
+        "shap_abs_medio": 0.0027,
+        "pct": 0.19,
+        "spearman_valor_vs_shap": -0.47
+      },
+      {
+        "variable": "stars_primera_obs",
+        "shap_abs_medio": 0.0022,
+        "pct": 0.16,
+        "spearman_valor_vs_shap": 0.1
+      },
+      {
+        "variable": "stars_max_obs",
+        "shap_abs_medio": 0.0006,
+        "pct": 0.04,
+        "spearman_valor_vs_shap": 0.56
+      }
+    ],
+    "grupos_pct": {
+      "Cadencia y actividad": 64.56,
+      "Exploración e historial": 28.92,
+      "Calificación en estrellas": 6.52
+    }
+  },
+  "validacion_filadelfia": {
+    "n": 1170,
+    "roc_auc": 0.7455,
+    "ranking": [
+      {
+        "variable": "n_meses_obs",
+        "shap_abs_medio": 0.4135,
+        "pct": 27.93,
+        "spearman_valor_vs_shap": -0.96
+      },
+      {
+        "variable": "recencia_dias_obs",
+        "shap_abs_medio": 0.3935,
+        "pct": 26.58,
+        "spearman_valor_vs_shap": 0.98
+      },
+      {
+        "variable": "n_resenas_previas",
+        "shap_abs_medio": 0.1923,
+        "pct": 12.99,
+        "spearman_valor_vs_shap": -0.94
+      },
+      {
+        "variable": "antiguedad_primera_resena_dias",
+        "shap_abs_medio": 0.0977,
+        "pct": 6.6,
+        "spearman_valor_vs_shap": -0.65
+      },
+      {
+        "variable": "n_negocios_obs",
+        "shap_abs_medio": 0.0769,
+        "pct": 5.2,
+        "spearman_valor_vs_shap": -0.92
+      },
+      {
+        "variable": "ratio_obs_vs_total",
+        "shap_abs_medio": 0.0652,
+        "pct": 4.41,
+        "spearman_valor_vs_shap": 0.92
+      },
+      {
+        "variable": "intervalo_medio_resenas_dias_obs",
+        "shap_abs_medio": 0.0566,
+        "pct": 3.82,
+        "spearman_valor_vs_shap": 0.53
+      },
+      {
+        "variable": "dias_activo_obs",
+        "shap_abs_medio": 0.0459,
+        "pct": 3.1,
+        "spearman_valor_vs_shap": -0.01
+      },
+      {
+        "variable": "stars_std_obs",
+        "shap_abs_medio": 0.0301,
+        "pct": 2.03,
+        "spearman_valor_vs_shap": -0.66
+      },
+      {
+        "variable": "n_resenas_obs",
+        "shap_abs_medio": 0.0258,
+        "pct": 1.75,
+        "spearman_valor_vs_shap": -0.84
+      },
+      {
+        "variable": "pendiente_stars_obs",
+        "shap_abs_medio": 0.0233,
+        "pct": 1.58,
+        "spearman_valor_vs_shap": 0.81
+      },
+      {
+        "variable": "stars_media_obs",
+        "shap_abs_medio": 0.0208,
+        "pct": 1.4,
+        "spearman_valor_vs_shap": 0.68
+      },
+      {
+        "variable": "ratio_negocios_unicos_obs",
+        "shap_abs_medio": 0.0125,
+        "pct": 0.85,
+        "spearman_valor_vs_shap": -0.57
+      },
+      {
+        "variable": "cadencia_mensual_obs",
+        "shap_abs_medio": 0.0089,
+        "pct": 0.6,
+        "spearman_valor_vs_shap": -0.23
+      },
+      {
+        "variable": "stars_ultima_obs",
+        "shap_abs_medio": 0.0078,
+        "pct": 0.53,
+        "spearman_valor_vs_shap": -0.38
+      },
+      {
+        "variable": "stars_min_obs",
+        "shap_abs_medio": 0.0038,
+        "pct": 0.25,
+        "spearman_valor_vs_shap": 0.83
+      },
+      {
+        "variable": "stars_delta_obs",
+        "shap_abs_medio": 0.0027,
+        "pct": 0.18,
+        "spearman_valor_vs_shap": -0.44
+      },
+      {
+        "variable": "stars_primera_obs",
+        "shap_abs_medio": 0.0024,
+        "pct": 0.16,
+        "spearman_valor_vs_shap": 0.01
+      },
+      {
+        "variable": "stars_max_obs",
+        "shap_abs_medio": 0.0005,
+        "pct": 0.03,
+        "spearman_valor_vs_shap": 0.54
+      }
+    ],
+    "grupos_pct": {
+      "Cadencia y actividad": 63.78,
+      "Exploración e historial": 30.05,
+      "Calificación en estrellas": 6.17
+    }
+  },
+  "orden_identico_en_ambos": true,
+  "spearman_n_resenas_vs_n_meses_tampa": 0.63
+}
